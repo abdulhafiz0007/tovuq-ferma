@@ -15,9 +15,6 @@ main{padding-top:18px}
 /* Yuqori panel */
 .top .in{padding:10px 16px}
 .brand i{width:34px;height:34px;border-radius:10px;font-size:17px}
-.live{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:4px 10px;white-space:nowrap}
-.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cin);box-shadow:0 0 0 3px color-mix(in srgb,var(--cin) 25%,transparent)}
-.live:empty{display:none}
 
 /* Hero */
 .hero{background:linear-gradient(135deg,var(--hero),color-mix(in srgb,var(--hero) 72%,#0b1f16));border-radius:18px;padding:22px 24px;gap:18px 32px;align-items:stretch}
@@ -127,9 +124,6 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  .f-full{display:none}.s{display:inline}
  table{font-size:13px}
  th,td{padding:7px 6px}
- /* Telefonda modal pastdan chiqadi */
- dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0;max-height:85dvh}
- .md-f{border-radius:0}
 }
 @media (max-width:360px){
  .hero .side{grid-template-columns:1fr;gap:8px;padding:12px}
@@ -141,7 +135,6 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 <header class="top">
  <div class="in">
   <div class="brand"><i aria-hidden="true">◐</i><div>Tovuq fermasi hisobi<small id="date"></small></div></div>
-  <span class="live" id="upd"></span>
  </div>
 </header>
 <main>
@@ -252,7 +245,7 @@ function actual(){
   ['<i class="dot d-out"></i>Bugungi chiqim',short(T.out)+U,'out'],
   ['Oʻrtacha kunlik sof',`<span class="${net<0?'neg':'pos'}">${short(net/dn)}</span>${U}`],
   ['Oʻrtacha kunlik chiqim',short(S.out/dn)+U],
-  ['Shu oy sotilgan tuxum',fmt(kl)+'<small>klitka</small>',null,`shundan siniq: <b>${fmt(sk)}</b> klitka`],
+  ['Shu oy sotilgan tuxum',fmt(kl)+'<small>klitka</small>','egg'],
   ['1 klitka tannarxi',kl?fmt(S.out/kl)+U:'—']
  ].map(kpi).join('');
  if(S.est.length){
@@ -305,8 +298,23 @@ function openDay(types,date){
 }
 $('ctrows').addEventListener('click',e=>{const r=e.target.closest('tr[data-d]');if(r)openDay(['in','out'],r.dataset.d)});
 $('ctrows').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-d]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDay(['in','out'],r.dataset.d)}});
-$('kpis').addEventListener('click',e=>{const k=e.target.closest('[data-dlg]');if(k)openDay([k.dataset.dlg])});
-$('kpis').addEventListener('keydown',e=>{const k=e.target.closest('[data-dlg]');if(k&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDay([k.dataset.dlg])}});
+const openKpi=t=>t==='egg'?openEggs():openDay([t]);
+$('kpis').addEventListener('click',e=>{const k=e.target.closest('[data-dlg]');if(k)openKpi(k.dataset.dlg)});
+$('kpis').addEventListener('keydown',e=>{const k=e.target.closest('[data-dlg]');if(k&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openKpi(k.dataset.dlg)}});
+// Shu oy sotilgan tuxum: oddiy va siniq tuxum alohida (klitka, summa)
+function openEggs(){
+ const now=new Date(),mk=ym(iso(now)),L=E.filter(e=>ym(e.date)===mk&&(e.cat==='tuxum'||e.cat==='siniq'));
+ const sum=(c,f)=>L.reduce((a,e)=>a+(e.cat===c?f(e):0),0);
+ const row=c=>{const q=sum(c,e=>e.qty||0),a=sum(c,e=>e.amount);
+  return `<div class="md-r"><b>${c==='siniq'?'Siniq tuxum':'Oddiy tuxum'}</b><span>${q?'1 klitka oʻrtacha '+fmt(a/q)+' soʻm · '+money(a):'sotilmagan'}</span><div class="a">${fmt(q)} klitka</div></div>`};
+ const sk=sum('siniq',e=>e.qty||0),tot=sum('tuxum',e=>e.qty||0)+sk;
+ $('dlgT').textContent='Shu oy sotilgan tuxum · '+MO[now.getMonth()]+' 1–'+now.getDate();
+ $('dlgTot').innerHTML=fmt(tot)+' klitka';
+ $('dlgB').innerHTML=row('tuxum')+row('siniq');
+ $('dlgF').hidden=false;
+ $('dlgF').innerHTML=`<span>Jami tuxum sotuvidan</span><b class="pos">${money(sum('tuxum',e=>e.amount)+sum('siniq',e=>e.amount))}</b>`;
+ $('dlg').showModal();
+}
 $('dlgX').onclick=()=>$('dlg').close();
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 
@@ -370,8 +378,6 @@ async function load(){
   const [e,l,st]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null)]);
   E=e;LAY=l;actual();layInit();stockShow(st);
   $('err').hidden=true;
-  const last=Math.max(0,...E.map(x=>x.ts||0));
-  $('upd').textContent=last?dayLabel(iso(new Date(last)))+', '+hm(last):'';
  }catch(err){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+err.message;$('err').hidden=false}
 }
 load();setInterval(load,60000);
