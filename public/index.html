@@ -78,6 +78,13 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .lnote{font-size:13px;color:var(--mut);margin:-4px 0 12px}
 #layCard{scroll-margin-top:70px}
 
+/* Yem ombori */
+#stiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:600px){#stiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sin{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.sin summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+.sin summary .meta{font-weight:400;margin-left:6px}
+
 /* Modal */
 dialog{border:0;padding:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(480px,calc(100% - 32px));max-height:min(640px,calc(100dvh - 48px));box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
@@ -171,6 +178,22 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  </div>
  <p class="lnote" id="lnote" hidden></p>
  <div class="tiles" id="ltiles" style="margin-bottom:0"><div class="empty wide">Yuklanmoqda…</div></div>
+</section>
+
+<section class="card" id="stockCard" style="margin-bottom:14px" hidden>
+ <div class="ch"><h2>Yem ombori</h2><span class="meta" id="smeta"></span></div>
+ <div class="tiles" id="stiles"></div>
+ <div class="scroll"><table>
+  <thead><tr><th class="l">Mahsulot</th><th>Kelgan, kg</th><th>Sarflandi, kg</th><th>Qoldiq, kg</th><th>Kuniga, kg</th><th>Yetadi</th><th class="l">Holat</th></tr></thead>
+  <tbody id="srows"></tbody>
+ </table></div>
+ <details class="sin">
+  <summary>Omborga kelgan yem <span class="meta" id="sinmeta"></span></summary>
+  <div class="scroll" style="max-height:340px"><table>
+   <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th></tr></thead>
+   <tbody id="sinrows"></tbody>
+  </table></div>
+ </details>
 </section>
 
 <section class="card" id="d30">
@@ -318,13 +341,34 @@ $('lday').onchange=()=>layShow(+$('lday').value);
 $('lprev').onclick=()=>li>0&&layShow(li-1);
 $('lnext').onclick=()=>li<LD.length-1&&layShow(li+1);
 
+/* ---------- Yem ombori ---------- */
+function stockShow(ST){
+ // Boshlangʻich qoldiq kiritilmaguncha boshliqqa notoʻgʻri (manfiy) qoldiq koʻrsatilmaydi
+ if(!ST||!ST.cfg||!ST.cfg.items.length||!Object.keys(ST.cfg.open||{}).length){$('stockCard').hidden=true;return}
+ const today=iso(new Date()),C=ST.cfg,S=stockCalc(C,ST.recs,today);
+ const nm=id=>(C.items.find(i=>i.id===id)||{}).name||id;
+ const low=S.items.filter(i=>i.perDay&&i.days<3).length;
+ $('smeta').textContent=dayLabel(C.start)+' dan bugungacha';
+ $('stiles').innerHTML=
+  tile('Kunlik sarf',fmt(S.rate)+'<small>kg</small>')+
+  tile('1 kg yem tannarxi',fmt(S.kgPrice)+'<small>soʻm</small>')+
+  tile('Kunlik yem xarajati',short(S.rate*S.kgPrice)+'<small>soʻm</small>')+
+  tile('Tugayotgan mahsulot',low?low+'<small>ta</small>':'yoʻq',low?'bad':'hl');
+ $('srows').innerHTML=stockRows(S);
+ const R=ST.recs.filter(r=>r.date<=today).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+ $('sinmeta').textContent=R.length?R.length+' ta · '+fmt(R.reduce((a,r)=>a+r.kg,0))+' kg':'';
+ $('sinrows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fmt(r.kg)}</td></tr>`).join('')
+  :'<tr><td colspan="3" class="empty">Hali yozuv yoʻq</td></tr>';
+ $('stockCard').hidden=false;
+}
+
 async function load(){
  const now=new Date(),today=iso(now);
  // 3 oy oldindan: oʻtgan oy ish haqi keyingi oyda toʻlanishi va taxminiy summa uchun
  const from=iso(new Date(now.getFullYear(),now.getMonth()-3,1));
  try{
-  const [e,l]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null)]);
-  E=e;LAY=l;actual();layInit();
+  const [e,l,st]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null)]);
+  E=e;LAY=l;actual();layInit();stockShow(st);
   $('err').hidden=true;
   const last=Math.max(0,...E.map(x=>x.ts||0));
   $('upd').textContent=last?dayLabel(iso(new Date(last)))+', '+hm(last):'';

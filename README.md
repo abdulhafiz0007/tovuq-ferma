@@ -12,6 +12,10 @@ Kod oʻzgargandan keyin serverni qayta ishga tushiring (`Ctrl+C`, keyin `npm sta
 | `POST /api/entries` | Yangi yozuv (admin) – `{date, type: "in"/"out", cat, amount, qty?, note?}` |
 | `PUT /api/entries/:id` | Tahrirlash (admin) |
 | `DELETE /api/entries/:id` | Oʻchirish (admin) |
+| `GET /api/stock` | Yem ombori: sozlama (`cfg`: retsept, kunlik sarf, boshlangʻich qoldiq) va kelganlar (`recs`) |
+| `PUT /api/stock/cfg` | Sozlama (admin) – `{items: [{id, name, kg, price}], daily: [{from, kg}], start, open: {id: kg}}` |
+| `POST /api/stock/in` | Omborga kelgan yem (admin) – `{date, item, kg, note?}` |
+| `DELETE /api/stock/in/:id` | Oʻchirish (admin) |
 
 Yozuvlar Redis'da har oy uchun alohida `ferma:e:YYYY-MM` hash'da, fayl rejimida esa `data/entries.json` da saqlanadi. Toifalar roʻyxati `public/common.js` dagi `CATS` da.
 

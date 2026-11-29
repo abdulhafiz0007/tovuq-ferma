@@ -186,3 +186,40 @@ function catBars(by, type, est = []) {
   if (!rows.length) return '<div class="empty">Bu davrda yozuv yoʻq</div>';
   return rows.map(([k, v]) => `<div class="bar ${type}"><div class="t"><span>${esc(catName(k))}${MONTHLY.has(k) ? ` <small class="meta">${est.includes(k) ? 'taxminiy, ' : ''}taqsimlangan</small>` : ''}</span><span>${short(v)} · ${(v / tot * 100).toFixed(0)}%</span></div><div class="b"><i style="width:${v / rows[0][1] * 100}%"></i></div></div>`).join('');
 }
+
+/* ---------- Yem ombori ---------- */
+async function getStock() {
+  const r = await fetch('/api/stock', { cache: 'no-store' });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'server javob bermadi (' + r.status + '). Serverni qayta ishga tushiring.');
+  return r.json();
+}
+// Shu kunda amal qilgan kunlik sarf (kg yem)
+const dailyAt = (cfg, d) => { let k = 0; for (const r of cfg.daily) if (r.from <= d) k = r.kg; return k; };
+// Har bir mahsulot: boshlangʻich qoldiq + kelgan − sarflangan (start..bugun har kuni: kunlik sarf × retseptdagi ulushi)
+function stockCalc(cfg, recs, today) {
+  const batch = cfg.items.reduce((a, i) => a + i.kg, 0);
+  const cost = cfg.items.reduce((a, i) => a + i.kg * i.price, 0);
+  let feed = 0, days = 0;
+  for (let d = cfg.start; d <= today && days < 3660; d = addDays(d, 1)) { feed += dailyAt(cfg, d); days++; }
+  const rate = dailyAt(cfg, today), inc = {};
+  for (const r of recs) if (r.date >= cfg.start && r.date <= today) inc[r.item] = (inc[r.item] || 0) + r.kg;
+  const items = cfg.items.map(i => {
+    const share = batch ? i.kg / batch : 0, open = (cfg.open || {})[i.id] || 0, came = inc[i.id] || 0;
+    const used = feed * share, left = open + came - used, perDay = rate * share;
+    return { ...i, share, open, came, used, left, perDay, days: perDay ? left / perDay : null };
+  });
+  return { items, batch, kgPrice: batch ? cost / batch : 0, feed, days, rate };
+}
+function stockState(i) {
+  if (!i.perDay) return ['', 'retseptda yoʻq'];
+  if (i.left <= 0) return ['bad', 'Tugagan'];
+  if (i.days < 3) return ['warn', 'Kam qoldi'];
+  return ['ok', 'Yetarli'];
+}
+// Ombor holati jadvali qatorlari (dashboard va admin)
+function stockRows(S) {
+  return S.items.filter(i => i.perDay || i.came || i.open).map(i => {
+    const [c, t] = stockState(i);
+    return `<tr><td class="l">${esc(i.name)}</td><td>${fmt(i.came)}</td><td>${fmt(i.used)}</td><td class="${i.left < 0 ? 'neg' : ''}"><b>${fmt(i.left)}</b></td><td>${i.perDay ? fq(i.perDay) : '—'}</td><td>${i.days != null ? Math.max(0, Math.floor(i.days)) + ' kun' : '—'}</td><td class="l">${i.perDay ? `<span class="st ${c}">${t}</span>` : '<span class="meta">' + t + '</span>'}</td></tr>`;
+  }).join('');
+}
