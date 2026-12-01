@@ -223,3 +223,25 @@ function stockRows(S) {
     return `<tr><td class="l">${esc(i.name)}</td><td>${fmt(i.came)}</td><td>${fmt(i.used)}</td><td class="${i.left < 0 ? 'neg' : ''}"><b>${fmt(i.left)}</b></td><td>${i.perDay ? fq(i.perDay) : '—'}</td><td>${i.days != null ? Math.max(0, Math.floor(i.days)) + ' kun' : '—'}</td><td class="l">${i.perDay ? `<span class="st ${c}">${t}</span>` : '<span class="meta">' + t + '</span>'}</td></tr>`;
   }).join('');
 }
+
+/* ---------- Ombor sanogʻi: haqiqiy yem sarfi ---------- */
+// Sanoq — shu kuni kechqurun omborda qolgan miqdor. Ikki sanoq orasidagi sarf:
+// oldingi qoldiq + oraliqda kelgan (c1 dan keyin, c2 gacha shu kun ham) − keyingi qoldiq.
+// Faqat ikkala sanoqda ham bor mahsulotlar hisoblanadi.
+function feedUsed(cfg, recs, c1, c2) {
+  const items = Object.keys(c2.items).filter(id => id in c1.items).map(id => {
+    const it = cfg.items.find(i => i.id === id) || { name: id, price: 0 };
+    const came = recs.reduce((a, r) => a + (r.item === id && r.date > c1.date && r.date <= c2.date ? r.kg : 0), 0);
+    const used = c1.items[id] + came - c2.items[id];
+    return { id, name: it.name, price: it.price, open: c1.items[id], came, close: c2.items[id], used, sum: used * it.price };
+  });
+  const missing = cfg.items.filter(i => i.kg > 0 && !items.some(x => x.id === i.id)).map(i => i.name);
+  const days = Math.round((parseISO(c2.date) - parseISO(c1.date)) / 864e5);
+  return { from: c1.date, to: c2.date, days, items, missing,
+    kg: items.reduce((a, i) => a + i.used, 0), sum: items.reduce((a, i) => a + i.sum, 0) };
+}
+// Oraliqdagi (from dan keyin, to gacha) oʻrtacha tovuqlar soni — tuxum yigʻimi yozuvlaridan
+function avgHens(lay, from, to) {
+  const R = ((lay && lay.recs) || []).filter(r => r.date > from && r.date <= to).map(r => r.hens.reduce((a, v) => a + (v || 0), 0)).filter(Boolean);
+  return R.length ? R.reduce((a, b) => a + b, 0) / R.length : 0;
+}

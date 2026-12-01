@@ -75,12 +75,18 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .lnote{font-size:13px;color:var(--mut);margin:-4px 0 12px}
 #layCard{scroll-margin-top:70px}
 
-/* Yem ombori */
-#stiles{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media (max-width:600px){#stiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.sin{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
-.sin summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
-.sin summary .meta{font-weight:400;margin-left:6px}
+/* Oylik hisobot va yem retsepti */
+#repCard,#recCard{scroll-margin-top:70px}
+.rep h3{font-size:14px;font-weight:700;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.rep h3:first-of-type{border-top:0;padding-top:0;margin-top:4px}
+.rep .g2{gap:6px 24px;margin:0}
+.rep .g2 h4{font-size:13px;font-weight:600;color:var(--mut);margin:0;display:flex;align-items:center;gap:6px}
+.rep .tiles{margin-bottom:0}
+#rytiles,#rectiles{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+@media (max-width:600px){#rytiles,#rectiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+tfoot td{font-weight:700;border-bottom:0}
+#recCard h3{font-size:14px;font-weight:700;margin:20px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.k .sub .wait{color:var(--y);font-weight:600}
 
 /* Modal */
 dialog{border:0;padding:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(480px,calc(100% - 32px));max-height:min(640px,calc(100dvh - 48px));box-shadow:0 20px 60px rgba(0,0,0,.35)}
@@ -146,7 +152,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  <div class="side">
   <div><small>Oylik kirim</small><b id="hIn">–</b></div>
   <div><small>Oylik chiqim</small><b id="hOut">–</b></div>
-  <div><small>Bugungi sof </small><b id="hToday">–</b></div>
+  <div><small id="hTodayL">Bugungi sof</small><b id="hToday">–</b></div>
  </div>
 </section>
 
@@ -173,20 +179,47 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  <div class="tiles" id="ltiles" style="margin-bottom:0"><div class="empty wide">Yuklanmoqda…</div></div>
 </section>
 
-<section class="card" id="stockCard" style="margin-bottom:14px" hidden>
- <div class="ch"><h2>Yem ombori</h2><span class="meta" id="smeta"></span></div>
- <div class="tiles" id="stiles"></div>
+<section class="card rep" id="repCard" style="margin-bottom:14px">
+ <div class="ch">
+  <h2>Oylik hisobot</h2>
+  <div class="daypick">
+   <button class="ghost" id="rprev" aria-label="Oldingi oy">‹</button>
+   <select id="rmon" aria-label="Oyni tanlash"></select>
+   <button class="ghost" id="rnext" aria-label="Keyingi oy">›</button>
+  </div>
+ </div>
+ <p class="lnote" id="rnote" hidden></p>
+ <h3>Kirim va chiqim</h3>
+ <div class="tiles" id="rtiles"><div class="empty wide">Yuklanmoqda…</div></div>
+ <div class="grid g2" style="margin-top:12px">
+  <div><h4><i class="dot d-in"></i>Kirim tarkibi</h4><div id="rin"></div></div>
+  <div><h4><i class="dot d-out"></i>Chiqim tarkibi</h4><div id="rout"></div></div>
+ </div>
+ <h3>Tovuqlar va tuxum</h3>
+ <div class="tiles" id="rlay"></div>
+ <h3 id="ryh">Omborga kelgan yem</h3>
  <div class="scroll"><table>
-  <thead><tr><th class="l">Mahsulot</th><th>Kelgan, kg</th><th>Sarflandi, kg</th><th>Qoldiq, kg</th><th>Kuniga, kg</th><th>Yetadi</th><th class="l">Holat</th></tr></thead>
-  <tbody id="srows"></tbody>
+  <thead id="ryhead"></thead>
+  <tbody id="ryrows"></tbody><tfoot id="ryfoot"></tfoot>
  </table></div>
- <details class="sin">
-  <summary>Omborga kelgan yem <span class="meta" id="sinmeta"></span></summary>
-  <div class="scroll" style="max-height:340px"><table>
-   <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th></tr></thead>
-   <tbody id="sinrows"></tbody>
-  </table></div>
- </details>
+ <div class="tiles" id="rytiles"></div>
+ <p class="note" id="rynote"></p>
+</section>
+
+<section class="card" id="recCard" style="margin-bottom:14px" hidden>
+ <div class="ch"><h2>Yem retsepti</h2><span class="meta" id="recmeta"></span></div>
+ <div class="scroll"><table>
+  <thead><tr><th class="l">Mahsulot</th><th>Retseptda, kg</th><th>Ulushi</th><th>Narxi, soʻm/kg</th><th>Summa, soʻm</th></tr></thead>
+  <tbody id="recrows"></tbody><tfoot id="recfoot"></tfoot>
+ </table></div>
+ <div class="tiles" id="rectiles"></div>
+ <p class="note" id="recnote"></p>
+ <h3>Haqiqiy yem sarfi — ombor sanogʻi boʻyicha</h3>
+ <div class="scroll"><table>
+  <thead><tr><th class="l">Davr</th><th>Kun</th><th>Sarf, kg</th><th>Kuniga, kg</th><th>1 tovuq kuniga</th><th>Kunlik rasxod, soʻm</th></tr></thead>
+  <tbody id="actrows"></tbody>
+ </table></div>
+ <p class="note" id="actnote"></p>
 </section>
 
 <section class="card" id="d30">
@@ -206,7 +239,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 
 <script src="common.js"></script>
 <script>
-let E=[],LAY=null,FX=null;
+let E=[],LAY=null,FX=null,ST=null,EFROM='',SD='';
 function setDate(){const d=new Date();$('date').textContent=`${d.getDate()}-${MO[d.getMonth()]}, ${WD[d.getDay()]}`}
 setDate();setInterval(setDate,60000);
 const U='<small>soʻm</small>';
@@ -225,13 +258,16 @@ function actual(){
  const now=new Date(),today=iso(now),mk=ym(today),dn=now.getDate(),pmk=prevYm(mk);
  const fx=fixedCosts(E,today);
  const S=periodStats(E,mk,dn,fx),PS=periodStats(E,pmk,Math.min(dn,daysIn(pmk)),fx);
- const T=dayStats(E,today,fx),TL=E.filter(e=>e.date===today);
+ // Bugun hali hech narsa kiritilmagan boʻlsa, oxirgi kiritilgan kun (odatda kecha) koʻrsatiladi
+ const sd=E.some(e=>e.date===today)?today:(E.map(e=>e.date).filter(d=>d<today).sort().pop()||today);
+ const T=dayStats(E,sd,fx),wait=sd!==today,dw=sd===today?'Bugungi':sd===addDays(today,-1)?'Kechagi':dayLabel(sd);
+ const waitSub=wait?'<span class="wait">bugungi hali kiritilmagan</span>':'';
  const net=S.in-S.out,pnet=PS.in-PS.out;
- FX=fx;
+ FX=fx;SD=sd;
 
  $('hLbl').textContent=`Shu oy sof foyda · ${MO[now.getMonth()]} 1–${dn}`;
  $('hNet').textContent=money(net);
- $('hIn').textContent=short(S.in);$('hOut').textContent=short(S.out);$('hToday').textContent=short(T.in-T.out);
+ $('hIn').textContent=short(S.in);$('hOut').textContent=short(S.out);$('hToday').textContent=short(T.in-T.out);$('hTodayL').textContent=dw+' sof'+(wait?' (bugungi yoʻq)':'');
  if(PS.L.length){
   const d=net-pnet;
   $('hDelta').innerHTML=`<span class="delta">${d>=0?'▲':'▼'} ${short(Math.abs(d))} soʻm</span><small style="opacity:.85">oʻtgan oyning shu davriga nisbatan (${short(pnet)})</small>`;
@@ -241,8 +277,8 @@ function actual(){
  const kl=S.L.reduce((a,e)=>a+((e.cat==='tuxum'||e.cat==='siniq')&&e.qty?e.qty:0),0);
  const sk=S.L.reduce((a,e)=>a+(e.cat==='siniq'&&e.qty?e.qty:0),0);
  $('kpis').innerHTML=[
-  ['<i class="dot d-in"></i>Bugungi kirim',short(T.in)+U,'in'],
-  ['<i class="dot d-out"></i>Bugungi chiqim',short(T.out)+U,'out'],
+  ['<i class="dot d-in"></i>'+dw+' kirim',short(T.in)+U,'in',waitSub],
+  ['<i class="dot d-out"></i>'+dw+' chiqim',short(T.out)+U,'out',waitSub],
   ['Oʻrtacha kunlik sof',`<span class="${net<0?'neg':'pos'}">${short(net/dn)}</span>${U}`],
   ['Oʻrtacha kunlik chiqim',short(S.out/dn)+U],
   ['Shu oy sotilgan tuxum',fmt(kl)+'<small>klitka</small>','egg'],
@@ -298,7 +334,7 @@ function openDay(types,date){
 }
 $('ctrows').addEventListener('click',e=>{const r=e.target.closest('tr[data-d]');if(r)openDay(['in','out'],r.dataset.d)});
 $('ctrows').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-d]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDay(['in','out'],r.dataset.d)}});
-const openKpi=t=>t==='egg'?openEggs():openDay([t]);
+const openKpi=t=>t==='egg'?openEggs():openDay([t],SD);
 $('kpis').addEventListener('click',e=>{const k=e.target.closest('[data-dlg]');if(k)openKpi(k.dataset.dlg)});
 $('kpis').addEventListener('keydown',e=>{const k=e.target.closest('[data-dlg]');if(k&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openKpi(k.dataset.dlg)}});
 // Shu oy sotilgan tuxum: oddiy va siniq tuxum alohida (klitka, summa)
@@ -349,26 +385,127 @@ $('lday').onchange=()=>layShow(+$('lday').value);
 $('lprev').onclick=()=>li>0&&layShow(li-1);
 $('lnext').onclick=()=>li<LD.length-1&&layShow(li+1);
 
-/* ---------- Yem ombori ---------- */
-function stockShow(ST){
- // Boshlangʻich qoldiq kiritilmaguncha boshliqqa notoʻgʻri (manfiy) qoldiq koʻrsatilmaydi
- if(!ST||!ST.cfg||!ST.cfg.items.length||!Object.keys(ST.cfg.open||{}).length){$('stockCard').hidden=true;return}
- const today=iso(new Date()),C=ST.cfg,S=stockCalc(C,ST.recs,today);
- const nm=id=>(C.items.find(i=>i.id===id)||{}).name||id;
- const low=S.items.filter(i=>i.perDay&&i.days<3).length;
- $('smeta').textContent=dayLabel(C.start)+' dan bugungacha';
- $('stiles').innerHTML=
-  tile('Kunlik sarf',fmt(S.rate)+'<small>kg</small>')+
-  tile('1 kg yem tannarxi',fmt(S.kgPrice)+'<small>soʻm</small>')+
-  tile('Kunlik yem xarajati',short(S.rate*S.kgPrice)+'<small>soʻm</small>')+
-  tile('Tugayotgan mahsulot',low?low+'<small>ta</small>':'yoʻq',low?'bad':'hl');
- $('srows').innerHTML=stockRows(S);
- const R=ST.recs.filter(r=>r.date<=today).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
- $('sinmeta').textContent=R.length?R.length+' ta · '+fmt(R.reduce((a,r)=>a+r.kg,0))+' kg':'';
- $('sinrows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fmt(r.kg)}</td></tr>`).join('')
-  :'<tr><td colspan="3" class="empty">Hali yozuv yoʻq</td></tr>';
- $('stockCard').hidden=false;
+/* ---------- Yem retsepti ---------- */
+const itemOf=id=>((ST&&ST.cfg.items)||[]).find(i=>i.id===id)||{id,name:id,price:0,kg:0};
+function recipeShow(){
+ if(!ST||!ST.cfg||!ST.cfg.items.some(i=>i.kg>0)){$('recCard').hidden=true;return}
+ const C=ST.cfg,today=iso(new Date()),R=C.items.filter(i=>i.kg>0);
+ const batch=R.reduce((a,i)=>a+i.kg,0),cost=R.reduce((a,i)=>a+i.kg*i.price,0),kgp=cost/batch,rate=dailyAt(C,today);
+ $('recmeta').textContent=fq(batch)+' kg aralashma';
+ $('recrows').innerHTML=R.map(i=>`<tr><td class="l">${esc(i.name)}</td><td>${fq(i.kg)}</td><td>${(i.kg/batch*100).toFixed(i.kg/batch<.01?2:1).replace('.',',')}%</td><td>${fmt(i.price)}</td><td>${fmt(i.kg*i.price)}</td></tr>`).join('');
+ $('recfoot').innerHTML=`<tr><td class="l">Jami</td><td>${fq(batch)}</td><td>100%</td><td>${fmt(kgp)}</td><td>${fmt(cost)}</td></tr>`;
+ $('rectiles').innerHTML=
+  tile('1 kg yem tannarxi',fmt(kgp)+'<small>soʻm</small>','hl')+
+  tile('Kunlik sarf (reja)',fmt(rate)+'<small>kg</small>')+
+  tile('Kunlik yem xarajati (reja)',short(rate*kgp)+'<small>soʻm</small>')+
+  tile('Oylik yem xarajati (reja)',short(rate*kgp*30)+'<small>soʻm</small>');
+ const off=C.items.filter(i=>!(i.kg>0)).map(i=>i.name);
+ $('recnote').textContent=(off.length?'Retseptda yoʻq: '+off.join(', ')+'. ':'')+'Narxlar — admin panelda kiritilgan soʻnggi narxlar. Kunlik sarf (reja) — har tovuqqa kuniga 125 g hisobidagi taxmin; haqiqiy sarf pastda.';
+ // Ketma-ket sanoqlar orasidagi haqiqiy sarf (yangisi tepada)
+ const CS=[...(ST.counts||[])].sort((a,b)=>a.date.localeCompare(b.date)),rows=[];
+ for(let k=CS.length-1;k>0;k--){
+  const X=feedUsed(C,ST.recs,CS[k-1],CS[k]);if(!X.items.length||!X.days)continue;
+  const h=avgHens(LAY,X.from,X.to),pd=X.kg/X.days;
+  rows.push(`<tr><td class="l">${dayLabel(addDays(X.from,1))} – ${dayLabel(X.to)}</td><td>${X.days}</td><td>${fmt(X.kg)}</td><td><b>${fmt(pd)}</b></td><td>${h?fmt(pd/h*1000)+' g':'—'}</td><td>${fmt(X.sum/X.days)}</td></tr>`);
+ }
+ $('actrows').innerHTML=rows.join('')||`<tr><td colspan="6" class="empty">${CS.length?'Hozircha bitta sanoq bor ('+dayLabel(CS[0].date)+'). Keyingi sanoqdan keyin haqiqiy sarf shu yerda chiqadi.':'Ombor sanogʻi hali kiritilmagan'}</td></tr>`;
+ $('actnote').textContent='Sarf = oldingi sanoqdagi qoldiq + oraliqda kelgan − keyingi sanoqdagi qoldiq. Omborni har oy oxirgi kuni kechqurun sanab, admin panelga kiritsangiz, har oyning aniq yem rasxodi chiqadi.';
+ $('recCard').hidden=false;
 }
+
+/* ---------- Oylik hisobot ---------- */
+const RC={};
+let RM=[],ri=-1;
+const monthTitle=m=>{const s=monthName(m);return s[0].toUpperCase()+s.slice(1)+' '+m.slice(0,4)};
+function repInit(){
+ const cur=ym(iso(new Date())),keep=RM[ri];
+ const dates=[...E.map(e=>e.date),...(LAY?LAY.recs.map(r=>r.date):[]),...(ST?ST.recs.map(r=>r.date):[])];
+ let first=dates.length?ym(dates.reduce((a,b)=>a<b?a:b)):cur;
+ RM=[];for(let m=cur;RM.length<24;m=prevYm(m)){RM.unshift(m);if(m<=first)break}
+ $('rmon').innerHTML=RM.map((m,i)=>`<option value="${i}">${monthTitle(m)}${m===cur?' (davom etmoqda)':''}</option>`).reverse().join('');
+ // Odatda tugagan oxirgi oy ochiladi
+ const k=RM.indexOf(keep);
+ repShow(k>=0?k:Math.max(0,RM.length-2));
+}
+async function monthEntries(m){
+ if(m>=ym(EFROM))return {L:E,fx:FX};
+ if(!RC[m]){const L=await getEntries(m+'-01',m+'-'+pad(daysIn(m)));RC[m]={L,fx:fixedCosts(L,iso(new Date()))}}
+ return RC[m];
+}
+async function repShow(i){
+ ri=i;const m=RM[i],today=iso(new Date()),cur=ym(today),done=m<cur;
+ $('rmon').value=i;$('rprev').disabled=i<=0;$('rnext').disabled=i>=RM.length-1;
+ const n=done?daysIn(m):+today.slice(8);
+ $('rnote').hidden=done;
+ $('rnote').textContent=`Oy hali tugamagan — ${monthName(m)} 1–${n} boʻyicha`;
+ let D;
+ try{D=await monthEntries(m)}catch(e){$('rtiles').innerHTML=`<div class="empty wide neg">${esc(e.message)}</div>`;return}
+ if(RM[ri]!==m)return;
+ const S=periodStats(D.L,m,n,D.fx),net=S.in-S.out;
+ const q=c=>S.L.reduce((a,e)=>a+(e.cat===c&&e.qty?e.qty:0),0),kl=q('tuxum')+q('siniq');
+ $('rtiles').innerHTML=S.L.length?
+  tile('<i class="dot d-in"></i>Kirim',fmt(S.in)+'<small>soʻm</small>')+
+  tile('<i class="dot d-out"></i>Chiqim',fmt(S.out)+'<small>soʻm</small>')+
+  tile('Sof foyda',money(net).replace(' soʻm','<small>soʻm</small>'),net<0?'bad':'hl')+
+  tile('Oʻrtacha kunlik sof',short(net/n)+'<small>soʻm</small>',net<0?'bad':'')+
+  tile('Sotilgan tuxum',fmt(kl)+'<small>klitka</small>')+
+  tile('1 klitka tannarxi',kl?fmt(S.out/kl)+'<small>soʻm</small>':'—')
+  :'<div class="empty wide">Bu oyda kirim-chiqim kiritilmagan</div>';
+ $('rin').innerHTML=catBars(S.inCats,'in');$('rout').innerHTML=catBars(S.outCats,'out',S.est);
+
+ // Tovuqlar va tuxum: oy davomidagi yigʻim
+ const LDm=layDays().filter(d=>ym(d.date)===m),sm=f=>LDm.reduce((a,d)=>a+(f(d)||0),0);
+ if(LDm.length){
+  const eggs=sm(d=>d.eggs),hens=sm(d=>d.hens),last=LDm[LDm.length-1];
+  $('rlay').innerHTML=
+   tile('Olingan tuxum',fmt(eggs)+'<small>dona</small>')+
+   tile('Chiqqan klitka',fmt(sm(d=>d.trays!=null?d.trays:d.eggs/30))+'<small>klitka</small>')+
+   tile('Oʻrtacha tuxum berish',pctStr(hens?eggs/hens*100:null),'hl')+
+   tile('Oʻlgan tovuqlar',fmt(sm(d=>d.dead))+'<small>bosh</small>',sm(d=>d.dead)?'bad':'')+
+   tile('Siniq tuxum',fmt(sm(d=>d.broken))+'<small>klitka</small>')+
+   tile('Oy oxirida tovuqlar',fmt(last.hens)+'<small>bosh</small>');
+ }else $('rlay').innerHTML='<div class="empty wide">Bu oyda kiritilmagan</div>';
+
+ // Yem: oy boshida va oxirida ombor sanalgan boʻlsa — haqiqiy sarf, aks holda kelgan yem kunlarga boʻlinadi
+ const R=ST?ST.recs.filter(r=>ym(r.date)===m&&r.date<=today):[],by={};
+ const cnt=d=>ST&&(ST.counts||[]).find(c=>c.date===d),d0=addDays(m+'-01',-1),d1=m+'-'+pad(daysIn(m));
+ const c0=cnt(d0),c1=done?cnt(d1):null,X=c0&&c1?feedUsed(ST.cfg,ST.recs,c0,c1):null;
+ if(X&&X.items.length){
+  const h=avgHens(LAY,d0,d1),pd=X.kg/n;
+  $('ryh').textContent='Yem sarfi — ombor sanogʻi boʻyicha (aniq)';
+  $('ryhead').innerHTML='<tr><th class="l">Mahsulot</th><th>Oy boshida, kg</th><th>Kelgan, kg</th><th>Oy oxirida, kg</th><th>Sarflandi, kg</th><th>Summa, soʻm</th></tr>';
+  $('ryrows').innerHTML=X.items.sort((a,b)=>b.sum-a.sum).map(i=>`<tr><td class="l">${esc(i.name)}</td><td>${fmt(i.open)}</td><td>${fmt(i.came)}</td><td>${fmt(i.close)}</td><td><b class="${i.used<0?'neg':''}">${fmt(i.used)}</b></td><td>${fmt(i.sum)}</td></tr>`).join('');
+  const s=f=>X.items.reduce((a,i)=>a+i[f],0);
+  $('ryfoot').innerHTML=`<tr><td class="l">Jami</td><td>${fmt(s('open'))}</td><td>${fmt(s('came'))}</td><td>${fmt(s('close'))}</td><td>${fmt(X.kg)}</td><td>${fmt(X.sum)}</td></tr>`;
+  $('rytiles').innerHTML=
+   tile('Sarflangan yem',fmt(X.kg)+'<small>kg</small>')+
+   tile('Kuniga oʻrtacha',fmt(pd)+'<small>kg</small>')+
+   tile('1 tovuq kuniga',h?fmt(pd/h*1000)+'<small>g</small>':'—')+
+   tile('Kunlik yem rasxodi',short(X.sum/n)+'<small>soʻm</small>','hl');
+  $('rynote').innerHTML=`Sarf = oy boshidagi qoldiq (${dayLabel(d0)} kechqurun) + kelgan − oy oxiridagi qoldiq (${dayLabel(d1)} kechqurun). Summa retseptdagi narxlar boʻyicha.`+
+   (X.missing.length?` Sanalmagan: ${esc(X.missing.join(', '))} — ular hisobga kirmagan.`:'');
+ }else{
+  $('ryh').textContent='Omborga kelgan yem';
+  $('ryhead').innerHTML='<tr><th class="l">Mahsulot</th><th>Necha marta</th><th>Kelgan, kg</th><th>Narxi, soʻm/kg</th><th>Summa, soʻm</th></tr>';
+  for(const r of R){const o=by[r.item]=by[r.item]||{n:0,kg:0};o.n++;o.kg+=r.kg}
+  const rows=Object.entries(by).map(([id,o])=>({...o,it:itemOf(id),sum:o.kg*itemOf(id).price})).sort((a,b)=>b.sum-a.sum||b.kg-a.kg);
+  const tkg=rows.reduce((a,r)=>a+r.kg,0),tsum=rows.reduce((a,r)=>a+r.sum,0);
+  $('ryrows').innerHTML=rows.length?rows.map(r=>`<tr><td class="l">${esc(r.it.name)}</td><td>${r.n}</td><td>${fmt(r.kg)}</td><td>${r.it.price?fmt(r.it.price):'—'}</td><td>${fmt(r.sum)}</td></tr>`).join('')
+   :'<tr><td colspan="5" class="empty">Bu oyda omborga yem kirmagan</td></tr>';
+  $('ryfoot').innerHTML=rows.length?`<tr><td class="l">Jami</td><td>${R.length}</td><td>${fmt(tkg)}</td><td>${tkg?fmt(tsum/tkg):''}</td><td>${fmt(tsum)}</td></tr>`:'';
+  $('rytiles').innerHTML=rows.length?
+   tile('Jami kelgan yem',fmt(tkg)+'<small>kg</small>')+
+   tile('Jami summa',short(tsum)+'<small>soʻm</small>')+
+   tile('Kuniga oʻrtacha',fmt(tkg/n)+'<small>kg</small>')+
+   tile('Kunlik (kelgan boʻyicha)',short(tsum/n)+'<small>soʻm</small>','hl'):'';
+  const miss=[!c0&&dayLabel(d0),done&&!c1&&dayLabel(d1)].filter(Boolean);
+  $('rynote').innerHTML=rows.length||miss.length?`<b>Taxminiy:</b> kelgan yem ÷ ${n} kun — omborda qolgani yoki oldingi qoldiqdan ishlatilgani hisobga olinmagan. `+
+   (done?`Aniq sarf uchun ${miss.join(' va ')} kechqurungi ombor sanogʻi kerak.`:`Aniq sarf oy tugagach, ${dayLabel(d0)} va ${dayLabel(d1)} kechqurungi ombor sanogʻidan chiqadi.`):'';
+ }
+}
+$('rmon').onchange=()=>repShow(+$('rmon').value);
+$('rprev').onclick=()=>ri>0&&repShow(ri-1);
+$('rnext').onclick=()=>ri<RM.length-1&&repShow(ri+1);
 
 async function load(){
  const now=new Date(),today=iso(now);
@@ -376,7 +513,7 @@ async function load(){
  const from=iso(new Date(now.getFullYear(),now.getMonth()-3,1));
  try{
   const [e,l,st]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null)]);
-  E=e;LAY=l;actual();layInit();stockShow(st);
+  E=e;LAY=l;ST=st;EFROM=from;actual();layInit();recipeShow();repInit();
   $('err').hidden=true;
  }catch(err){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+err.message;$('err').hidden=false}
 }

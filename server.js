@@ -344,14 +344,15 @@ app.delete('/api/lay/:date', auth, async (req, res) => {
 });
 
 /* ---------- Yem ombori: kelgan xomashyo, retsept va kunlik sarf ---------- */
+// Monokalsiy va Xolin hozir yemga qoʻshilmaydi (retseptda 0 kg), lekin roʻyxatda qoladi
 // Qoldiq = boshlangʻich qoldiq (start kuni ertalab) + kelgan − (kunlik sarf × retseptdagi ulush), start..bugun.
 // Sozlama Redis'da `ferma:stockcfg`, kelganlar `ferma:stockin` hash'da; fayl rejimida data/stock.json.
 const DEFAULT_STOCK = {
   items: [
     ['bugdoy', 'Bugʻdoy', 2300, 4000], ['soya', 'Soya', 447, 10650], ['semichka', 'Semichka', 680, 3900],
     ['yog', 'Yogʻ', 140, 18500], ['lizin', 'Lizin', 2, 23000], ['metionin', 'Metionin', 1.5, 80000],
-    ['monokalsiy', 'Monokalsiy', 36, 19000], ['soda', 'Soda', 6, 9000], ['tuz', 'Tuz', 12, 1300],
-    ['izviz', 'Izviz', 374, 300], ['xolin', 'Xolin', 1, 25000], ['premiks', 'Premiks', 4, 130000]
+    ['monokalsiy', 'Monokalsiy', 0, 19000], ['soda', 'Soda', 6, 9000], ['tuz', 'Tuz', 12, 1300],
+    ['izviz', 'Izviz', 374, 300], ['xolin', 'Xolin', 0, 25000], ['premiks', 'Premiks', 4, 130000]
   ].map(([id, name, kg, price]) => ({ id, name, kg, price })),
   daily: [{ from: '2026-11-01', kg: 7200 }],
   start: '2026-11-01',
@@ -362,13 +363,23 @@ const readSF = () => { try { return JSON.parse(fs.readFileSync(SFILE, 'utf8')); 
 const writeSF = d => { fs.mkdirSync(path.dirname(SFILE), { recursive: true }); fs.writeFileSync(SFILE, JSON.stringify(d)); };
 async function getStock() {
   if (R_URL && R_TOKEN) {
-    const [c, h] = await pipeline([['GET', 'ferma:stockcfg'], ['HGETALL', 'ferma:stockin']]);
-    const recs = [];
-    for (let i = 1; i < (h || []).length; i += 2) recs.push(JSON.parse(h[i]));
-    return { cfg: c ? JSON.parse(c) : DEFAULT_STOCK, recs };
+    const [c, h, k] = await pipeline([['GET', 'ferma:stockcfg'], ['HGETALL', 'ferma:stockin'], ['HGETALL', 'ferma:stockcount']]);
+    const vals = a => { const o = []; for (let i = 1; i < (a || []).length; i += 2) o.push(JSON.parse(a[i])); return o; };
+    return { cfg: c ? JSON.parse(c) : DEFAULT_STOCK, recs: vals(h), counts: vals(k) };
   }
   const d = readSF();
-  return { cfg: d.cfg || DEFAULT_STOCK, recs: Object.values(d.recs || {}) };
+  return { cfg: d.cfg || DEFAULT_STOCK, recs: Object.values(d.recs || {}), counts: Object.values(d.counts || {}) };
+}
+// Ombor sanogʻi: shu kuni kechqurun omborda qolgan (sanab chiqilgan) miqdor, mahsulotlar boʻyicha kg
+async function putStockCount(r) {
+  if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:stockcount', r.date, JSON.stringify(r)]);
+  const d = readSF(); (d.counts = d.counts || {})[r.date] = r; writeSF(d);
+}
+async function delStockCount(date) {
+  if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:stockcount', date])) > 0;
+  const d = readSF();
+  if (!d.counts || !d.counts[date]) return false;
+  delete d.counts[date]; writeSF(d); return true;
 }
 async function putStockCfg(cfg) {
   if (R_URL && R_TOKEN) return redis(['SET', 'ferma:stockcfg', JSON.stringify(cfg)]);
@@ -441,6 +452,30 @@ app.post('/api/stock/in', auth, async (req, res) => {
 app.delete('/api/stock/in/:id', auth, async (req, res) => {
   if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
   try { res.json({ ok: await delStockIn(req.params.id) }); }
+  catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
+});
+
+// Ombor sanogʻi: {items: {id: kg}} — faqat sanalgan mahsulotlar
+app.put('/api/stock/count/:date', auth, async (req, res) => {
+  const date = req.params.date, b = req.body || {};
+  if (!validDate(date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  try {
+    const { cfg } = await getStock(), items = {};
+    for (const [k, v] of Object.entries(b.items || {})) {
+      if (!cfg.items.some(i => i.id === k)) return res.status(400).json({ error: 'Mahsulot notoʻgʻri' });
+      if (v === null || v === '') continue;
+      if (!kgOk(v, 1e7)) return res.status(400).json({ error: 'Miqdor notoʻgʻri' });
+      items[k] = Math.round(v * 100) / 100;
+    }
+    if (!Object.keys(items).length) return res.status(400).json({ error: 'Hech boʻlmasa bitta mahsulot qoldigʻini kiriting' });
+    const r = { date, items, ts: Date.now() };
+    await putStockCount(r);
+    res.json(r);
+  } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.delete('/api/stock/count/:date', auth, async (req, res) => {
+  if (!validDate(req.params.date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  try { res.json({ ok: await delStockCount(req.params.date) }); }
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 

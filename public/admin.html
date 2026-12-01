@@ -145,6 +145,20 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
    <div class="actions"><button>Qoʻshish</button><span class="note" id="smsg" style="margin:0" role="status"></span></div>
   </form>
  </div>
+ <form class="card" id="cntform" autocomplete="off" style="margin-bottom:14px">
+  <div class="ch"><h2>Ombor sanogʻi</h2><span class="meta" id="cntmeta"></span></div>
+  <p class="note" style="margin:0 0 12px">Omborda qolgan yemni sanab kiriting — shu kuni <b>kechqurun</b> qolgan miqdor (shu kun kelgan yem ham ichida). Har oy oxirgi kuni sanasangiz, dashboardda har oyning <b>aniq yem rasxodi</b> chiqadi. Sanalmagan mahsulotni boʻsh qoldiring.</p>
+  <div class="form-grid" style="grid-template-columns:minmax(0,240px)"><div><label for="cntdate">Sana</label><input id="cntdate" type="date" required></div></div>
+  <div class="scroll" style="margin-top:10px"><table class="lay">
+   <thead><tr><th class="l">Mahsulot</th><th>Omborda qoldi, kg</th><th id="cntprevh">Oldingi sanoq</th></tr></thead>
+   <tbody id="cntrows"></tbody>
+  </table></div>
+  <div class="actions"><button>Saqlash</button><button type="button" class="ghost" id="cntdel" hidden>Shu sanoqni oʻchirish</button><span class="note" id="cntmsg" style="margin:0" role="status"></span></div>
+  <div class="scroll" style="margin-top:14px;max-height:300px"><table>
+   <thead><tr><th class="l">Kiritilgan sanoqlar</th><th>Mahsulot</th><th>Jami, kg</th></tr></thead>
+   <tbody id="cntlist"></tbody>
+  </table></div>
+ </form>
  <form class="card" id="cfgform" autocomplete="off">
   <div class="ch"><h2>Retsept, kunlik sarf va boshlangʻich qoldiq</h2><span class="meta" id="cmeta"></span></div>
   <div class="form-grid">
@@ -426,7 +440,7 @@ async function sapi(url,method,body){
 const itemName=id=>(SC.cfg.items.find(i=>i.id===id)||{}).name||id;
 async function loadStock(){
  try{SC=await getStock()}catch(e){$('srows').innerHTML=`<tr><td colspan="7" class="empty neg">${esc(e.message)}</td></tr>`;return}
- renderStock();fillCfg();
+ renderStock();fillCfg();fillCount();
 }
 function renderStock(){
  const C=SC.cfg,S=stockCalc(C,SC.recs,today);
@@ -485,6 +499,37 @@ $('cfgform').onsubmit=async ev=>{
  catch(e){$('cmsg').textContent=e.message}
 };
 
+/* ---------- Ombor sanogʻi ---------- */
+// Avval retseptdagi mahsulotlar, keyin qolganlari
+const cntItems=()=>{const I=SC.cfg.items;return [...I.filter(i=>i.kg>0),...I.filter(i=>!(i.kg>0))]};
+function fillCount(){
+ const d=$('cntdate').value,C=SC.counts||[],cur=C.find(c=>c.date===d);
+ const prev=C.filter(c=>c.date<d).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ $('cntprevh').textContent=prev?'Oldingi sanoq ('+dayLabel(prev.date)+')':'Oldingi sanoq';
+ $('cntrows').innerHTML=cntItems().map(i=>`<tr data-id="${i.id}"><td class="l">${esc(i.name)}${i.kg>0?'':' <span class="meta">· retseptda yoʻq</span>'}</td><td><input class="cq" inputmode="decimal" placeholder="—" value="${cur&&cur.items[i.id]!=null?fq(cur.items[i.id]):''}" aria-label="${esc(i.name)}: omborda qoldi, kg"></td><td class="meta">${prev&&prev.items[i.id]!=null?fq(prev.items[i.id])+' kg':'—'}</td></tr>`).join('');
+ $('cntrows').querySelectorAll('input').forEach(numInput);
+ $('cntdel').hidden=!cur;
+ const L=[...C].sort((a,b)=>b.date.localeCompare(a.date));
+ $('cntmeta').textContent=L.length?L.length+' ta sanoq':'';
+ $('cntlist').innerHTML=L.length?L.map(c=>{const v=Object.values(c.items);return `<tr data-cd="${c.date}" style="cursor:pointer" title="Ochish"><td class="l">${dayLabel(c.date)}${c.date===d?' <span class="meta">· ochiq</span>':''}</td><td>${v.length} ta</td><td>${fq(v.reduce((a,b)=>a+b,0))}</td></tr>`}).join('')
+  :'<tr><td colspan="3" class="empty">Hali sanoq kiritilmagan</td></tr>';
+}
+$('cntdate').addEventListener('change',fillCount);
+$('cntlist').addEventListener('click',e=>{const r=e.target.closest('[data-cd]');if(r){$('cntdate').value=r.dataset.cd;fillCount();$('cntform').scrollIntoView({behavior:'smooth'})}});
+$('cntform').onsubmit=async ev=>{
+ ev.preventDefault();$('cntmsg').textContent='';
+ const items={};
+ for(const tr of $('cntrows').querySelectorAll('tr')){const v=num(tr.querySelector('.cq'));if(Number.isFinite(v)&&v>=0)items[tr.dataset.id]=v}
+ if(!Object.keys(items).length){$('cntmsg').textContent='Hech boʻlmasa bitta mahsulot qoldigʻini kiriting';return}
+ try{await sapi('/api/stock/count/'+$('cntdate').value,'PUT',{items});toast(dayLabel($('cntdate').value)+' sanogʻi saqlandi');loadStock()}
+ catch(e){$('cntmsg').textContent=e.message}
+};
+$('cntdel').onclick=async()=>{
+ const d=$('cntdate').value;
+ if(!confirm(dayLabel(d)+' dagi ombor sanogʻi oʻchirilsinmi?'))return;
+ try{await sapi('/api/stock/count/'+d,'DELETE');toast('Oʻchirildi');loadStock()}catch(e){$('cntmsg').textContent=e.message}
+};
+
 /* ---------- Dashboardga kirishlar ---------- */
 let VIS=[];
 async function loadVisits(){
@@ -512,7 +557,7 @@ function show(){
  $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
  resetForm();$('vmonth').value=today.slice(0,7);loadMonth();
  $('ldate').value=today;loadLayDay();loadLayHist();
- $('sdate').value=today;loadStock();
+ $('sdate').value=$('cntdate').value=today;loadStock();
  loadVisits();
 }
 async function init(){

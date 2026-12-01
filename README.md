@@ -16,6 +16,8 @@ Kod oʻzgargandan keyin serverni qayta ishga tushiring (`Ctrl+C`, keyin `npm sta
 | `PUT /api/stock/cfg` | Sozlama (admin) – `{items: [{id, name, kg, price}], daily: [{from, kg}], start, open: {id: kg}}` |
 | `POST /api/stock/in` | Omborga kelgan yem (admin) – `{date, item, kg, note?}` |
 | `DELETE /api/stock/in/:id` | Oʻchirish (admin) |
+| `PUT /api/stock/count/:date` | Ombor sanogʻi (admin) – shu kuni kechqurun omborda qolgan `{items: {id: kg}}`; ikki sanoq orasidagi haqiqiy sarf dashboardda chiqadi |
+| `DELETE /api/stock/count/:date` | Sanoqni oʻchirish (admin) |
 
 Yozuvlar Redis'da har oy uchun alohida `ferma:e:YYYY-MM` hash'da, fayl rejimida esa `data/entries.json` da saqlanadi. Toifalar roʻyxati `public/common.js` dagi `CATS` da.
 
