@@ -194,20 +194,29 @@ async function getStock() {
 }
 // Shu kunda amal qilgan kunlik sarf (kg yem)
 const dailyAt = (cfg, d) => { let k = 0; for (const r of cfg.daily) if (r.from <= d) k = r.kg; return k; };
-// Har bir mahsulot: boshlangʻich qoldiq + kelgan − sarflangan (start..bugun har kuni: kunlik sarf × retseptdagi ulushi)
-function stockCalc(cfg, recs, today) {
+// Har bir mahsulot qoldigʻi: boshida + keyin kelgan − keyingi kunlardagi sarf (har kuni: kunlik sarf × retseptdagi ulushi).
+// "Boshida" — shu mahsulot sanalgan oxirgi ombor sanogʻi (oʻsha kuni kechqurun); sanoq boʻlmasa — boshlangʻich qoldiq (start kuni ertalab).
+// Shuning uchun har kuni sanash shart emas: bir marta sanalsa, keyin kelgan yem bilan oʻzi hisoblab boradi.
+function stockCalc(cfg, recs, today, counts) {
   const batch = cfg.items.reduce((a, i) => a + i.kg, 0);
   const cost = cfg.items.reduce((a, i) => a + i.kg * i.price, 0);
-  let feed = 0, days = 0;
-  for (let d = cfg.start; d <= today && days < 3660; d = addDays(d, 1)) { feed += dailyAt(cfg, d); days++; }
-  const rate = dailyAt(cfg, today), inc = {};
-  for (const r of recs) if (r.date >= cfg.start && r.date <= today) inc[r.item] = (inc[r.item] || 0) + r.kg;
+  const s0 = addDays(cfg.start, -1), rate = dailyAt(cfg, today);
+  const cs = (counts || []).filter(c => c.date >= s0 && c.date <= today).sort((a, b) => b.date.localeCompare(a.date));
+  const fed = {}; // d kuni kechqurundan bugungacha sarflangan yem, kg
+  const feedAfter = d => {
+    if (!(d in fed)) { let f = 0; for (let x = addDays(d, 1), n = 0; x <= today && n < 3660; x = addDays(x, 1), n++) f += dailyAt(cfg, x); fed[d] = f; }
+    return fed[d];
+  };
   const items = cfg.items.map(i => {
-    const share = batch ? i.kg / batch : 0, open = (cfg.open || {})[i.id] || 0, came = inc[i.id] || 0;
-    const used = feed * share, left = open + came - used, perDay = rate * share;
+    const c = cs.find(c => i.id in c.items), from = c ? c.date : s0;
+    const share = batch ? i.kg / batch : 0, open = c ? c.items[i.id] : (cfg.open || {})[i.id] || 0;
+    const came = recs.reduce((a, r) => a + (r.item === i.id && r.date > from && r.date <= today ? r.kg : 0), 0);
+    const used = feedAfter(from) * share, left = open + came - used, perDay = rate * share;
     return { ...i, share, open, came, used, left, perDay, days: perDay ? left / perDay : null };
   });
-  return { items, batch, kgPrice: batch ? cost / batch : 0, feed, days, rate };
+  const from = cs.length ? cs[0].date : s0;
+  return { items, batch, kgPrice: batch ? cost / batch : 0, rate, from, counted: cs.length > 0,
+    days: Math.round((parseISO(today) - parseISO(from)) / 864e5) };
 }
 function stockState(i) {
   if (!i.perDay) return ['', 'retseptda yoʻq'];
@@ -215,11 +224,11 @@ function stockState(i) {
   if (i.days < 3) return ['warn', 'Kam qoldi'];
   return ['ok', 'Yetarli'];
 }
-// Ombor holati jadvali qatorlari (dashboard va admin)
+// Ombor holati jadvali qatorlari (admin)
 function stockRows(S) {
   return S.items.filter(i => i.perDay || i.came || i.open).map(i => {
     const [c, t] = stockState(i);
-    return `<tr><td class="l">${esc(i.name)}</td><td>${fmt(i.came)}</td><td>${fmt(i.used)}</td><td class="${i.left < 0 ? 'neg' : ''}"><b>${fmt(i.left)}</b></td><td>${i.perDay ? fq(i.perDay) : '—'}</td><td>${i.days != null ? Math.max(0, Math.floor(i.days)) + ' kun' : '—'}</td><td class="l">${i.perDay ? `<span class="st ${c}">${t}</span>` : '<span class="meta">' + t + '</span>'}</td></tr>`;
+    return `<tr><td class="l">${esc(i.name)}</td><td>${fmt(i.open)}</td><td>${fmt(i.came)}</td><td>${fmt(i.used)}</td><td class="${i.left < 0 ? 'neg' : ''}"><b>${fmt(i.left)}</b></td><td>${i.perDay ? fq(i.perDay) : '—'}</td><td>${i.days != null ? Math.max(0, Math.floor(i.days)) + ' kun' : '—'}</td><td class="l">${i.perDay ? `<span class="st ${c}">${t}</span>` : '<span class="meta">' + t + '</span>'}</td></tr>`;
   }).join('');
 }
 

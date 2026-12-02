@@ -122,7 +122,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
  <div class="card" style="margin-top:14px">
   <div class="ch"><h2>Yem ombori holati</h2><span class="meta" id="smeta"></span></div>
   <div class="scroll"><table>
-   <thead><tr><th class="l">Mahsulot</th><th>Kelgan, kg</th><th>Sarflandi, kg</th><th>Qoldiq, kg</th><th>Kuniga, kg</th><th>Yetadi</th><th class="l">Holat</th></tr></thead>
+   <thead><tr><th class="l">Mahsulot</th><th>Boshida, kg</th><th>Kelgan, kg</th><th>Sarflandi, kg</th><th>Qoldiq, kg</th><th>Kuniga, kg</th><th>Yetadi</th><th class="l">Holat</th></tr></thead>
    <tbody id="srows"></tbody>
   </table></div>
   <p class="note" id="snote"></p>
@@ -148,7 +148,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
  </div>
  <form class="card" id="cntform" autocomplete="off" style="margin-bottom:14px">
   <div class="ch"><h2>Ombor sanogʻi</h2><span class="meta" id="cntmeta"></span></div>
-  <p class="note" style="margin:0 0 12px">Omborda qolgan yemni sanab kiriting — shu kuni <b>kechqurun</b> qolgan miqdor (shu kun kelgan yem ham ichida). Har oy oxirgi kuni sanasangiz, dashboardda har oyning <b>aniq yem rasxodi</b> chiqadi. Sanalmagan mahsulotni boʻsh qoldiring.</p>
+  <p class="note" style="margin:0 0 12px"><b>Har kuni sanash shart emas</b>: ombor holati oxirgi sanoqdan boshlab oʻzi hisoblanadi, keyin faqat kelgan yemni kiritasiz. Sanoq — shu kuni <b>kechqurun</b> omborda qolgan miqdor (shu kun kelgan yem ham ichida). Har oy oxirgi kuni sanasangiz, dashboardda har oyning <b>aniq yem rasxodi</b> chiqadi. Sanalmagan mahsulotni boʻsh qoldiring.</p>
   <div class="form-grid" style="grid-template-columns:minmax(0,240px)"><div><label for="cntdate">Sana</label><input id="cntdate" type="date" required></div></div>
   <div class="scroll" style="margin-top:10px"><table class="lay">
    <thead><tr><th class="l">Mahsulot</th><th>Omborda qoldi, kg</th><th id="cntprevh">Oldingi sanoq</th></tr></thead>
@@ -174,7 +174,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
    <tfoot><tr><td class="l">Jami</td><td id="cbatch"></td><td>100%</td><td id="ckgp"></td><td></td></tr></tfoot>
   </table></div>
   <div class="actions"><button>Saqlash</button><span class="note" id="cmsg" style="margin:0" role="status"></span></div>
-  <p class="note">Boshlangʻich qoldiq — hisob boshlanadigan sanada ertalab omborda bor boʻlgan miqdor. Har kuni “kunlik sarf” kg yem retsept ulushi boʻyicha ombordan avtomatik ayriladi. Kunlik sarf oʻzgarsa, yangi sanani qoʻyib saqlang — oldingi kunlar eski miqdor boʻyicha qoladi.</p>
+  <p class="note">Boshlangʻich qoldiq — hisob boshlanadigan sanada ertalab omborda bor boʻlgan miqdor; ombor sanogʻi kiritilgan boʻlsa, hisob oxirgi sanoqdan davom etadi. Har kuni “kunlik sarf” kg yem retsept ulushi boʻyicha ombordan avtomatik ayriladi. Kunlik sarf oʻzgarsa, yangi sanani qoʻyib saqlang — oldingi kunlar eski miqdor boʻyicha qoladi.</p>
  </form>
 
  <!-- ===== Dashboardga kirishlar ===== -->
@@ -449,16 +449,16 @@ async function sapi(url,method,body){
 }
 const itemName=id=>(SC.cfg.items.find(i=>i.id===id)||{}).name||id;
 async function loadStock(){
- try{SC=await getStock()}catch(e){$('srows').innerHTML=`<tr><td colspan="7" class="empty neg">${esc(e.message)}</td></tr>`;return}
+ try{SC=await getStock()}catch(e){$('srows').innerHTML=`<tr><td colspan="8" class="empty neg">${esc(e.message)}</td></tr>`;return}
  renderStock();fillCfg();fillCount();
 }
 function renderStock(){
- const C=SC.cfg,S=stockCalc(C,SC.recs,today);
- $('smeta').textContent=dayLabel(C.start)+' dan bugungacha · '+S.days+' kun';
- $('srows').innerHTML=stockRows(S)||'<tr><td colspan="7" class="empty">Retsept kiritilmagan</td></tr>';
- const noOpen=!Object.keys(C.open||{}).length;
- $('snote').innerHTML=(noOpen?'<b>Boshlangʻich qoldiq kiritilmagan</b> — pastdagi jadvalga '+dayLabel(C.start)+' dagi qoldiqni yozing. ':'')+
-  `Kuniga <b>${fmt(S.rate)} kg</b> yem sarflanadi · 1 kg yem tannarxi <b>${fmt(S.kgPrice)} soʻm</b> · kunlik yem xarajati <b>${money(S.rate*S.kgPrice)}</b>`;
+ const C=SC.cfg,S=stockCalc(C,SC.recs,today,SC.counts);
+ $('smeta').textContent=(S.counted?dayLabel(S.from)+' sanogʻidan':dayLabel(C.start)+' dan')+' bugungacha · '+S.days+' kun';
+ $('srows').innerHTML=stockRows(S)||'<tr><td colspan="8" class="empty">Retsept kiritilmagan</td></tr>';
+ const noOpen=!S.counted&&!Object.keys(C.open||{}).length;
+ $('snote').innerHTML=(noOpen?'<b>Ombordagi qoldiq kiritilmagan</b> — omborni bir marta sanab, pastdagi «Ombor sanogʻi»ga kiriting. ':'')+
+  `Qoldiq = boshida + kelgan − sarflandi. Kuniga <b>${fmt(S.rate)} kg</b> yem sarflanadi · 1 kg yem tannarxi <b>${fmt(S.kgPrice)} soʻm</b> · kunlik yem xarajati <b>${money(S.rate*S.kgPrice)}</b>`;
  const sel=$('sitem').value;
  $('sitem').innerHTML=C.items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('');
  if(sel)$('sitem').value=sel;

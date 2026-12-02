@@ -345,7 +345,8 @@ app.delete('/api/lay/:date', auth, async (req, res) => {
 
 /* ---------- Yem ombori: kelgan xomashyo, retsept va kunlik sarf ---------- */
 // Monokalsiy va Xolin hozir yemga qoʻshilmaydi (retseptda 0 kg), lekin roʻyxatda qoladi
-// Qoldiq = boshlangʻich qoldiq (start kuni ertalab) + kelgan − (kunlik sarf × retseptdagi ulush), start..bugun.
+// Qoldiq (common.js stockCalc) = oxirgi ombor sanogʻi (sanoq boʻlmasa boshlangʻich qoldiq, start kuni ertalab)
+// + keyin kelgan − (kunlik sarf × retseptdagi ulush) har kun uchun.
 // Sozlama Redis'da `ferma:stockcfg`, kelganlar `ferma:stockin` hash'da; fayl rejimida data/stock.json.
 const DEFAULT_STOCK = {
   items: [
