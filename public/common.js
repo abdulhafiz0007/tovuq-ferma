@@ -83,16 +83,20 @@ function fixedCosts(list, todayIso) {
     return (cache[m] = out);
   };
 }
-// Bir kun: kirim, chiqim (oʻzgaruvchan + oylik chiqimning kunlik ulushi), shundan doimiy
+// Bir kun: kirim, chiqim (oʻzgaruvchan + oylik chiqimning kunlik ulushi), shundan doimiy.
+// Oylik chiqim ulushi faqat kirimi kiritilgan kunga qoʻshiladi (kun hali kiritilmagan boʻlsa — chiqim ham yoʻq).
 function dayStats(list, d, fx) {
-  const L = list.filter(e => e.date === d), fix = fx(ym(d)).total / daysIn(ym(d));
+  const L = list.filter(e => e.date === d);
+  const fix = L.some(e => e.type === 'in') ? fx(ym(d)).total / daysIn(ym(d)) : 0;
   const vo = L.reduce((a, e) => a + (e.type === 'out' && !isFixed(e) ? e.amount : 0), 0);
   return { date: d, in: sumBy(L, 'in'), out: vo + fix, fix };
 }
-// Oyning 1..n kunlari: oylik chiqimlardan n/oy kuni ulushi olinadi
-function periodStats(list, m, n, fx) {
+// Oyning 1..n kunlari: oylik chiqimlardan (kirimi kiritilgan kunlar soni)/oy kuni ulushi olinadi.
+// full = true (tugagan oy hisoboti) boʻlsa — oylik chiqim toʻliq.
+function periodStats(list, m, n, fx, full) {
   const L = list.filter(e => ym(e.date) === m && +e.date.slice(8) <= n);
-  const f = fx(m), share = n / daysIn(m), outCats = {}, inCats = {};
+  const days = full ? n : new Set(L.filter(e => e.type === 'in').map(e => e.date)).size;
+  const f = fx(m), share = days / daysIn(m), outCats = {}, inCats = {};
   for (const e of L) {
     if (e.type === 'in') inCats[e.cat] = (inCats[e.cat] || 0) + e.amount;
     else if (!isFixed(e)) outCats[e.cat] = (outCats[e.cat] || 0) + e.amount;

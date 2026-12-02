@@ -65,7 +65,6 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .md-s span{display:inline-flex;align-items:center;gap:7px;font-weight:600}
 .md-s b{font-variant-numeric:tabular-nums}
 .s{display:none}
-#ctable{max-height:360px}
 #ctable thead th{position:sticky;top:0;background:var(--card);z-index:1}
 
 /* Tuxum yigʻimi: kun tanlash */
@@ -429,7 +428,8 @@ function repInit(){
 }
 async function monthEntries(m){
  if(m>=ym(EFROM))return {L:E,fx:FX};
- if(!RC[m]){const L=await getEntries(m+'-01',m+'-'+pad(daysIn(m)));RC[m]={L,fx:fixedCosts(L,iso(new Date()))}}
+ // Keyingi oyning boshida kiritilgan oylik chiqim (elektr) ham shu oyga tushishi uchun 10 kun ortiqcha olinadi
+ if(!RC[m]){const L=await getEntries(m+'-01',addDays(m+'-'+pad(daysIn(m)),10));RC[m]={L,fx:fixedCosts(L,iso(new Date()))}}
  return RC[m];
 }
 async function repShow(i){
@@ -441,7 +441,7 @@ async function repShow(i){
  let D;
  try{D=await monthEntries(m)}catch(e){$('rtiles').innerHTML=`<div class="empty wide neg">${esc(e.message)}</div>`;return}
  if(RM[ri]!==m)return;
- const S=periodStats(D.L,m,n,D.fx),net=S.in-S.out;
+ const S=periodStats(D.L,m,n,D.fx,done),net=S.in-S.out;
  const q=c=>S.L.reduce((a,e)=>a+(e.cat===c&&e.qty?e.qty:0),0),kl=q('tuxum')+q('siniq');
  $('rtiles').innerHTML=S.L.length?
   tile('<i class="dot d-in"></i>Kirim',fmt(S.in)+'<small>soʻm</small>')+
