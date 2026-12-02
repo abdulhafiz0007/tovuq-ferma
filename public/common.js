@@ -10,7 +10,7 @@ const CATS = {
   out: [
     ['yem', 'Yem', 'kg'],
     ['ish', 'Ish haqi', ''],
-    ['elektr', 'Elektr', ''],
+    ['elektr', 'Elektr', '', 1],
     ['klitka', 'Klitka (lotok) xaridi', 'dona'],
     ['vet', 'Dori / veterinar', ''],
     ['jojo', 'Joʻja / tovuq xaridi', 'bosh'],
