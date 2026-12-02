@@ -15,7 +15,7 @@
 .login{max-width:380px;margin:8vh auto 0}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .form-grid .wide{grid-column:1/-1}
-@media (max-width:520px){.form-grid{grid-template-columns:1fr}}
+@media (max-width:520px){.form-grid{grid-template-columns:minmax(0,1fr)}}
 .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .editing{border-color:var(--y);box-shadow:0 0 0 3px color-mix(in srgb,var(--y) 25%,transparent)}
 .filters{display:flex;gap:10px;align-items:center}
@@ -28,7 +28,7 @@ td.nm small{display:block;color:var(--mut);font-size:12px}
 <header class="top">
  <div class="in">
   <div class="brand"><i aria-hidden="true">♞</i><div>Otxona<small>Admin panel</small></div></div>
-  <a class="btn ghost" href="/otxona">Xarajatlar sahifasi</a>
+  <a class="btn ghost" href="/otxona">Xarajatlar</a>
   <button class="ghost" id="out" hidden>Chiqish</button>
  </div>
 </header>

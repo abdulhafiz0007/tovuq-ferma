@@ -12,7 +12,7 @@
 .login h1{margin-bottom:4px}
 .form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .form-grid .wide{grid-column:1/-1}
-@media (max-width:620px){.form-grid{grid-template-columns:1fr 1fr}.form-grid .full-sm{grid-column:1/-1}}
+@media (max-width:620px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid .full-sm{grid-column:1/-1}}
 .typeseg button[data-t="in"][aria-pressed="true"]{color:var(--cin)}
 .typeseg button[data-t="out"][aria-pressed="true"]{color:var(--cout)}
 .calc{font-size:12px;color:var(--mut);margin-top:4px;min-height:18px}
@@ -64,7 +64,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
      </div>
     </div>
     <div class="form-grid">
-     <div><label for="fdate">Sana</label><input id="fdate" type="date" required></div>
+     <div class="full-sm"><label for="fdate">Sana</label><input id="fdate" type="date" required></div>
      <div class="full-sm" id="catbox" style="grid-column:span 2"><label for="fcat">Toifa</label><select id="fcat"></select></div>
      <div class="full-sm" id="perbox" hidden><label for="fper">Qaysi oy uchun</label><select id="fper"></select></div>
      <div class="qp"><label for="fqty">Miqdor (<span id="funit"></span>)</label><input id="fqty" inputmode="decimal" placeholder="masalan: 50"></div>
@@ -137,7 +137,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
   </div>
   <form class="card" id="sform" autocomplete="off">
    <div class="ch"><h2>Kelgan yemni kiritish</h2></div>
-   <div class="form-grid" style="grid-template-columns:1fr 1fr">
+   <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
     <div><label for="sdate">Sana</label><input id="sdate" type="date" required></div>
     <div><label for="sitem">Mahsulot</label><select id="sitem"></select></div>
     <div class="wide"><label for="skg">Ogʻirligi, kg</label><input id="skg" inputmode="decimal" placeholder="masalan: 12 100" required></div>
