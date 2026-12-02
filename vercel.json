@@ -2,6 +2,8 @@
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/yigim", "destination": "/yigim.html" },
+    { "source": "/otxona", "destination": "/otxona.html" },
+    { "source": "/otxona/admin", "destination": "/otxona-admin.html" },
     { "source": "/api/(.*)", "destination": "/api" }
   ]
 }

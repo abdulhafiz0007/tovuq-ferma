@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Otxona admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+:root{--btn:#6B4A2E}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--btn:#7A5534}}
+:root[data-theme="dark"]{--btn:#7A5534}
+.brand i{background:var(--btn)}
+.login{max-width:380px;margin:8vh auto 0}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form-grid .wide{grid-column:1/-1}
+@media (max-width:520px){.form-grid{grid-template-columns:1fr}}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.editing{border-color:var(--y);box-shadow:0 0 0 3px color-mix(in srgb,var(--y) 25%,transparent)}
+.filters{display:flex;gap:10px;align-items:center}
+.filters input{width:auto;min-height:38px;padding:6px 10px}
+td.nm{white-space:normal;min-width:160px}
+td.nm small{display:block;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="in">
+  <div class="brand"><i aria-hidden="true">♞</i><div>Otxona<small>Admin panel</small></div></div>
+  <a class="btn ghost" href="/otxona">Xarajatlar sahifasi</a>
+  <button class="ghost" id="out" hidden>Chiqish</button>
+ </div>
+</header>
+<main>
+
+<section class="card login" id="login" hidden>
+ <h1>Kirish</h1>
+ <p class="note" style="margin:0 0 16px">Ferma admin panelining login va paroli bilan kiriladi.</p>
+ <form id="lform" class="f" style="grid-template-columns:1fr">
+  <div><label for="u">Login</label><input id="u" autocomplete="username" required></div>
+  <div><label for="p">Parol</label><input id="p" type="password" autocomplete="current-password" required></div>
+  <div class="actions" style="margin:0"><button>Kirish</button><span class="note neg" id="lerr" style="margin:0" role="alert"></span></div>
+ </form>
+</section>
+
+<section id="panel" hidden>
+ <div class="grid g32">
+  <form class="card" id="eform" autocomplete="off">
+   <div class="ch"><h2 id="ftitle">Yangi xarajat</h2></div>
+   <div class="form-grid">
+    <div><label for="fdate">Sana</label><input id="fdate" type="date" required></div>
+    <div><label for="fcat">Toifa</label><select id="fcat"></select></div>
+    <div class="wide"><label for="fname">Nima uchun</label><input id="fname" maxlength="120" required placeholder="masalan: Solarka 100 l, Doktor xizmati"></div>
+    <div class="wide"><label for="famt">Summa, soʻm</label><input id="famt" inputmode="numeric" required placeholder="masalan: 1 500 000"></div>
+   </div>
+   <div class="actions">
+    <button id="fsave">Qoʻshish</button>
+    <button type="button" class="ghost" id="fcancel" hidden>Bekor qilish</button>
+    <span class="note" id="fmsg" style="margin:0" role="status"></span>
+   </div>
+  </form>
+  <div class="card">
+   <div class="ch"><h2>Shu oy</h2></div>
+   <div class="k"><div class="l">Jami xarajat</div><div class="v" id="msum">–</div><div class="n" id="mcnt"></div></div>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="ch">
+   <h2>Yozuvlar</h2>
+   <div class="filters"><input type="month" id="vmonth" aria-label="Oy"></div>
+  </div>
+  <div class="scroll"><table>
+   <thead><tr><th class="l">Sana</th><th class="l">Nima uchun</th><th>Summa</th><th style="width:80px"></th></tr></thead>
+   <tbody id="rows"></tbody>
+  </table></div>
+ </div>
+</section>
+</main>
+<script src="/common.js"></script>
+<script src="/ot.js"></script>
+<script>
+const today=iso(new Date());
+let all=[],editId=null;
+const F={date:$('fdate'),cat:$('fcat'),name:$('fname'),amt:$('famt')};
+F.cat.innerHTML=Object.entries(OT_CAT).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+const amtVal=()=>Number(F.amt.value.replace(/\D/g,''));
+F.amt.addEventListener('input',()=>{const v=F.amt.value.replace(/\D/g,'');F.amt.value=v?Number(v).toLocaleString('ru-RU').replace(/\s/g,' '):''});
+
+function resetForm(){
+ editId=null;$('eform').classList.remove('editing');$('ftitle').textContent='Yangi xarajat';$('fsave').textContent='Qoʻshish';$('fcancel').hidden=true;
+ F.name.value=F.amt.value='';
+}
+$('fcancel').onclick=()=>{resetForm();$('fmsg').textContent=''};
+F.date.onchange=()=>{if(F.date.value&&ym(F.date.value)!==$('vmonth').value){$('vmonth').value=ym(F.date.value);show()}};
+
+$('eform').onsubmit=async ev=>{
+ ev.preventDefault();
+ const amount=amtVal();
+ if(!(amount>0)){$('fmsg').textContent='Summani kiriting';F.amt.focus();return}
+ const body={date:F.date.value,cat:F.cat.value,name:F.name.value,amount};
+ const b=$('fsave');b.disabled=true;$('fmsg').textContent='';
+ const r=await fetch(editId?'/api/ot/'+editId:'/api/ot',{method:editId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>null);
+ b.disabled=false;
+ if(!r){$('fmsg').textContent='Internet yoʻq — saqlanmadi';return}
+ if(r.status===401){location.reload();return}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){$('fmsg').textContent=j.error||'Saqlab boʻlmadi';return}
+ toast(editId?'Oʻzgartirildi':'Qoʻshildi: '+money(j.amount));
+ resetForm();F.name.focus();
+ $('vmonth').value=ym(j.date);await load();
+};
+
+function edit(id){
+ const e=all.find(x=>x.id===id);if(!e)return;
+ editId=id;F.date.value=e.date;F.cat.value=e.cat;F.name.value=e.name;F.amt.value=fmt(e.amount);
+ $('eform').classList.add('editing');$('ftitle').textContent='Xarajatni tahrirlash';$('fsave').textContent='Saqlash';$('fcancel').hidden=false;
+ $('eform').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function del(id){
+ const e=all.find(x=>x.id===id);if(!e)return;
+ if(!confirm(`${dayLabel(e.date)}: ${e.name} — ${money(e.amount)}\n\nShu yozuv oʻchirilsinmi?`))return;
+ const r=await fetch('/api/ot/'+id,{method:'DELETE'});
+ if(r.status===401){location.reload();return}
+ if(!r.ok){toast('Oʻchirib boʻlmadi');return}
+ if(editId===id)resetForm();
+ toast('Oʻchirildi');load();
+}
+
+function show(){
+ const m=$('vmonth').value,list=all.filter(e=>ym(e.date)===m);
+ $('msum').innerHTML=fmt(list.reduce((a,e)=>a+e.amount,0))+'<small>soʻm</small>';
+ $('mcnt').textContent=(m?monthTitleOt(m)+' · ':'')+list.length+' ta yozuv';
+ $('rows').innerHTML=list.map(e=>`<tr><td class="l">${dayLabel(e.date)}</td><td class="l nm">${esc(e.name)}<small>${esc(otCat(e.cat))}</small></td><td>${fmt(e.amount)}</td>
+  <td><button class="ico" data-ed="${e.id}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-del="${e.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
+  ||'<tr><td colspan="4" class="empty">Bu oyda xarajat yoʻq</td></tr>';
+ $('rows').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>edit(b.dataset.ed));
+ $('rows').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>del(b.dataset.del));
+}
+$('vmonth').onchange=show;
+async function load(){
+ try{all=await getOtList()}catch(e){$('rows').innerHTML=`<tr><td colspan="4" class="empty neg">${esc(e.message)}</td></tr>`;return}
+ show();
+}
+
+async function init(){
+ let a=false;try{a=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}
+ $('login').hidden=a;$('panel').hidden=!a;$('out').hidden=!a;
+ if(a){F.date.value=today;$('vmonth').value=ym(today);load()}
+}
+$('lform').onsubmit=async ev=>{
+ ev.preventDefault();$('lerr').textContent='';
+ const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('u').value.trim(),password:$('p').value})});
+ if(r.ok){$('p').value='';init()}else{$('lerr').textContent=(await r.json().catch(()=>({}))).error||'Xatolik'}
+};
+$('out').onclick=async()=>{await fetch('/api/logout',{method:'POST'});location.reload()};
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6B4A2E">
+<meta name="robots" content="noindex">
+<title>Otxona xarajatlari</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+:root{--hero:#6B4A2E;--cout:#B5743A}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hero:#4E3621;--cout:#C98A4E}}
+:root[data-theme="dark"]{--hero:#4E3621;--cout:#C98A4E}
+.brand i{background:var(--hero)}
+.err{background:var(--rbg);color:var(--r);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+/* Oylar: bosiladigan ustunlar */
+.mon{display:block;width:100%;background:none;color:var(--ink);font-weight:500;text-align:left;padding:8px 10px;margin:0;border-radius:8px;min-height:0;white-space:normal}
+.mon:hover{background:var(--soft)}
+.mon[aria-pressed="true"]{background:var(--soft);box-shadow:inset 3px 0 0 var(--hero)}
+.mon .t{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.mon .t b{font-variant-numeric:tabular-nums}
+.mon .b{height:10px;background:var(--soft);border-radius:5px;overflow:hidden;margin-top:4px}
+.mon[aria-pressed="true"] .b{background:var(--card)}
+.mon .b i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--cout)}
+.selh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.selh h2{font-size:18px}
+.list .r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.list .r:last-child{border:0}
+.list .r small{display:block;color:var(--mut);font-size:12px}
+.list .r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.list .d{display:flex;justify-content:space-between;background:var(--soft);border-radius:8px;padding:6px 10px;margin-top:12px;font-size:13px;font-weight:600}
+.list .d:first-child{margin-top:0}
+.list .d span:last-child{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="in">
+  <div class="brand"><i aria-hidden="true">♞</i><div>Otxona<small>Xarajatlar hisobi</small></div></div>
+ </div>
+</header>
+<main>
+<div class="err" id="err" hidden></div>
+
+<section class="hero">
+ <div><small id="hLbl">Jami xarajat</small><div class="big" id="hTot">—</div></div>
+ <div class="side">
+  <div><small>Shu oy</small><b id="hCur">—</b></div>
+  <div><small>Oʻrtacha oyiga</small><b id="hAvg">—</b></div>
+ </div>
+</section>
+
+<div class="grid g2">
+ <section class="card">
+  <div class="ch"><h2>Oylar boʻyicha</h2><span class="meta">oyni bossangiz, batafsil chiqadi</span></div>
+  <div id="months"><div class="empty">Yuklanmoqda…</div></div>
+ </section>
+ <section class="card">
+  <div class="selh"><h2 id="selT">Hammasi</h2><button class="ghost" id="all" hidden>Hamma oylar</button></div>
+  <h3 class="meta" style="margin:0 0 4px;font-weight:600">Nimaga ketgan</h3>
+  <div id="cats"></div>
+ </section>
+</div>
+
+<section class="card">
+ <div class="ch"><h2 id="listT">Barcha xarajatlar</h2><span class="meta" id="listN"></span></div>
+ <div class="list" id="list"></div>
+</section>
+</main>
+<script src="/common.js"></script>
+<script src="/ot.js"></script>
+<script>
+let L=[],sel='';
+const sumOf=a=>a.reduce((s,e)=>s+e.amount,0);
+function render(){
+ const cur=ym(iso(new Date())),byM={};
+ for(const e of L)byM[ym(e.date)]=(byM[ym(e.date)]||0)+e.amount;
+ const ms=Object.keys(byM).sort(),tot=sumOf(L),max=Math.max(1,...Object.values(byM));
+ const yrs=[...new Set(ms.map(m=>m.slice(0,4)))];
+ $('hLbl').textContent='Jami xarajat'+(ms.length?` · ${monthName(ms[0])} ${yrs.length>1?ms[0].slice(0,4)+' ':''}– ${monthName(ms[ms.length-1])} ${ms[ms.length-1].slice(0,4)}`:'');
+ $('hTot').textContent=money(tot);
+ $('hCur').textContent=short(byM[cur]||0)+' soʻm';
+ $('hAvg').textContent=ms.length?short(tot/ms.length)+' soʻm':'—';
+ $('months').innerHTML=ms.length?[...ms].reverse().map(m=>`<button class="mon" data-m="${m}" aria-pressed="${m===sel}"><div class="t"><span>${monthTitleOt(m)}${m===cur?' (davom etmoqda)':''}</span><b>${fmt(byM[m])}</b></div><div class="b"><i style="width:${byM[m]/max*100}%"></i></div></button>`).join(''):'<div class="empty">Hali xarajat kiritilmagan</div>';
+ $('months').querySelectorAll('.mon').forEach(b=>b.onclick=()=>{sel=sel===b.dataset.m?'':b.dataset.m;render();if(sel&&innerWidth<700)$('selT').scrollIntoView({behavior:'smooth',block:'start'})});
+
+ const S=sel?L.filter(e=>ym(e.date)===sel):L,st=sumOf(S);
+ $('selT').textContent=sel?monthTitleOt(sel)+' · '+money(st):'Hamma oylar · '+money(st);
+ $('all').hidden=!sel;
+ const bc={};for(const e of S)bc[e.cat]=(bc[e.cat]||0)+e.amount;
+ const cm=Math.max(1,...Object.values(bc));
+ $('cats').innerHTML=Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar"><div class="t"><span>${esc(otCat(c))}</span><span>${fmt(v)} · ${Math.round(v/st*100)}%</span></div><div class="b"><i style="width:${v/cm*100}%"></i></div></div>`).join('')||'<div class="empty">Xarajat yoʻq</div>';
+
+ $('listT').textContent=sel?monthTitleOt(sel)+' xarajatlari':'Barcha xarajatlar';
+ $('listN').textContent=S.length+' ta yozuv';
+ let h='',d='';
+ for(const e of S){
+  if(e.date!==d){d=e.date;const ds=sumOf(S.filter(x=>x.date===d));h+=`<div class="d"><span>${dayLabel(d)} ${d.slice(0,4)}</span><span>${fmt(ds)}</span></div>`}
+  h+=`<div class="r"><span>${esc(e.name)}<small>${esc(otCat(e.cat))}</small></span><b>${fmt(e.amount)}</b></div>`;
+ }
+ $('list').innerHTML=h||'<div class="empty">Xarajat yoʻq</div>';
+}
+$('all').onclick=()=>{sel='';render()};
+async function load(){
+ try{L=await getOtList();$('err').hidden=true;render()}
+ catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
+}
+load();
+</script>
+</body>
+</html>

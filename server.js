@@ -526,9 +526,74 @@ app.get('/api/visits', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
 });
 
+/* ---------- Otxona xarajatlari (tovuq fermadan alohida) ---------- */
+// Yozuv: {id, date, cat, name, amount}. Baza boʻsh boʻlsa, daftardan koʻchirilgan yozuvlar (seed/otxona.json) bir marta yuklanadi.
+const OT_CATS = ['ish', 'yem', 'dori', 'yoqilgi', 'yol', 'taqa', 'anjom', 'qurilish', 'ovqat', 'boshqa'];
+const OT_SEED = require('./seed/otxona.json');
+const OFILE = path.join(path.dirname(FILE), 'otxona.json');
+const OT_ID = /^[a-z0-9]{1,20}$/;
+async function getOt() {
+  if (R_URL && R_TOKEN) {
+    const [h, seeded] = await pipeline([['HGETALL', 'ferma:ot'], ['GET', 'ferma:ot:seeded']]);
+    if (!seeded && (await redis(['SET', 'ferma:ot:seeded', '1', 'NX'])) === 'OK') {
+      await redis(['HSET', 'ferma:ot', ...OT_SEED.flatMap(e => [e.id, JSON.stringify(e)])]);
+      return OT_SEED.slice();
+    }
+    const out = [];
+    for (let i = 1; i < (h || []).length; i += 2) out.push(JSON.parse(h[i]));
+    return out;
+  }
+  try { return Object.values(JSON.parse(fs.readFileSync(OFILE, 'utf8'))); }
+  catch { writeOF(Object.fromEntries(OT_SEED.map(e => [e.id, e]))); return OT_SEED.slice(); }
+}
+function writeOF(d) { fs.mkdirSync(path.dirname(OFILE), { recursive: true }); fs.writeFileSync(OFILE, JSON.stringify(d)); }
+async function putOt(e) {
+  if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:ot', e.id, JSON.stringify(e)]);
+  const d = Object.fromEntries((await getOt()).map(x => [x.id, x])); d[e.id] = e; writeOF(d);
+}
+async function delOt(id) {
+  if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:ot', id])) > 0;
+  const d = Object.fromEntries((await getOt()).map(x => [x.id, x]));
+  if (!d[id]) return false;
+  delete d[id]; writeOF(d); return true;
+}
+function cleanOt(b) {
+  b = b || {};
+  if (!validDate(b.date)) return 'Sana notoʻgʻri';
+  if (!OT_CATS.includes(b.cat)) return 'Toifa notoʻgʻri';
+  const name = String(b.name || '').trim().slice(0, 120);
+  if (!name) return 'Nima uchun ekanini yozing';
+  const amount = Math.round(Number(b.amount));
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) return 'Summa notoʻgʻri';
+  return { date: b.date, cat: b.cat, name, amount };
+}
+app.get('/api/ot', async (req, res) => {
+  try { res.json((await getOt()).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0))); }
+  catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
+});
+app.post('/api/ot', auth, async (req, res) => {
+  const e = cleanOt(req.body);
+  if (typeof e === 'string') return res.status(400).json({ error: e });
+  e.id = crypto.randomBytes(6).toString('hex'); e.ts = Date.now();
+  try { await putOt(e); res.json(e); } catch (err) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.put('/api/ot/:id', auth, async (req, res) => {
+  if (!OT_ID.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
+  const e = cleanOt(req.body);
+  if (typeof e === 'string') return res.status(400).json({ error: e });
+  e.id = req.params.id; e.ts = Date.now();
+  try { await putOt(e); res.json(e); } catch (err) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.delete('/api/ot/:id', auth, async (req, res) => {
+  if (!OT_ID.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
+  try { res.json({ ok: await delOt(req.params.id) }); } catch (err) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
+});
+
 /* ---------- Sahifalar ---------- */
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/yigim', (req, res) => res.sendFile(path.join(__dirname, 'public', 'yigim.html')));
+app.get('/otxona', (req, res) => res.sendFile(path.join(__dirname, 'public', 'otxona.html')));
+app.get('/otxona/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'otxona-admin.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 module.exports = app;
