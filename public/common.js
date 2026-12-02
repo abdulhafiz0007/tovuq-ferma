@@ -59,25 +59,20 @@ const periodOf = e => e.period || ym(e.date);
 const periodLabel = e => MONTHLY.has(e.cat) ? ' · ' + monthName(periodOf(e)) + ' uchun' : '';
 const isFixed = e => e.type === 'out' && MONTHLY.has(e.cat);
 
-// Har oy uchun oylik chiqimlar: {total, cats, est}. Joriy yoki oʻtgan oy uchun hali kiritilmagan
-// toifaga undan oldingi oyning summasi taxminiy olinadi (est roʻyxatida).
+// Har oy uchun oylik chiqimlar: {total, cats, est}. Faqat shu oy uchun kiritilgan summa olinadi —
+// hali kiritilmagan oyga (masalan, elektr oy oxirida kiritiladi) taxminiy summa qoʻyilmaydi.
 function fixedCosts(list, todayIso) {
   const act = {};
   for (const e of list) if (isFixed(e)) {
     const p = periodOf(e);
     (act[p] = act[p] || {})[e.cat] = (act[p][e.cat] || 0) + e.amount;
   }
-  const cur = ym(todayIso), recent = new Set([cur, prevYm(cur)]), cache = {};
+  const cache = {};
   return m => {
     if (cache[m]) return cache[m];
     const out = { total: 0, cats: {}, est: [] };
     for (const c of MONTHLY) {
-      let v = (act[m] || {})[c] || 0;
-      if (!v && recent.has(m)) {
-        const p1 = prevYm(m);
-        v = (act[p1] || {})[c] || (act[prevYm(p1)] || {})[c] || 0;
-        if (v) out.est.push(c);
-      }
+      const v = (act[m] || {})[c] || 0;
       if (v) { out.cats[c] = v; out.total += v; }
     }
     return (cache[m] = out);
