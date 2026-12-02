@@ -74,17 +74,16 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .lnote{font-size:13px;color:var(--mut);margin:-4px 0 12px}
 #layCard{scroll-margin-top:70px}
 
-/* Oylik hisobot va yem retsepti */
-#repCard,#recCard{scroll-margin-top:70px}
+/* Oylik hisobot */
+#repCard{scroll-margin-top:70px}
 .rep h3{font-size:14px;font-weight:700;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
 .rep h3:first-of-type{border-top:0;padding-top:0;margin-top:4px}
 .rep .g2{gap:6px 24px;margin:0}
 .rep .g2 h4{font-size:13px;font-weight:600;color:var(--mut);margin:0;display:flex;align-items:center;gap:6px}
 .rep .tiles{margin-bottom:0}
-#rytiles,#rectiles{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
-@media (max-width:600px){#rytiles,#rectiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#rytiles{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+@media (max-width:600px){#rytiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 tfoot td{font-weight:700;border-bottom:0}
-#recCard h3{font-size:14px;font-weight:700;margin:20px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
 .k .sub .wait{color:var(--y);font-weight:600}
 
 /* Modal */
@@ -203,22 +202,6 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  </table></div>
  <div class="tiles" id="rytiles"></div>
  <p class="note" id="rynote"></p>
-</section>
-
-<section class="card" id="recCard" style="margin-bottom:14px" hidden>
- <div class="ch"><h2>Yem retsepti</h2><span class="meta" id="recmeta"></span></div>
- <div class="scroll"><table>
-  <thead><tr><th class="l">Mahsulot</th><th>Retseptda, kg</th><th>Ulushi</th><th>Narxi, soʻm/kg</th><th>Summa, soʻm</th></tr></thead>
-  <tbody id="recrows"></tbody><tfoot id="recfoot"></tfoot>
- </table></div>
- <div class="tiles" id="rectiles"></div>
- <p class="note" id="recnote"></p>
- <h3>Haqiqiy yem sarfi — ombor sanogʻi boʻyicha</h3>
- <div class="scroll"><table>
-  <thead><tr><th class="l">Davr</th><th>Kun</th><th>Sarf, kg</th><th>Kuniga, kg</th><th>1 tovuq kuniga</th><th>Kunlik rasxod, soʻm</th></tr></thead>
-  <tbody id="actrows"></tbody>
- </table></div>
- <p class="note" id="actnote"></p>
 </section>
 
 <section class="card" id="d30">
@@ -384,35 +367,8 @@ $('lday').onchange=()=>layShow(+$('lday').value);
 $('lprev').onclick=()=>li>0&&layShow(li-1);
 $('lnext').onclick=()=>li<LD.length-1&&layShow(li+1);
 
-/* ---------- Yem retsepti ---------- */
-const itemOf=id=>((ST&&ST.cfg.items)||[]).find(i=>i.id===id)||{id,name:id,price:0,kg:0};
-function recipeShow(){
- if(!ST||!ST.cfg||!ST.cfg.items.some(i=>i.kg>0)){$('recCard').hidden=true;return}
- const C=ST.cfg,today=iso(new Date()),R=C.items.filter(i=>i.kg>0);
- const batch=R.reduce((a,i)=>a+i.kg,0),cost=R.reduce((a,i)=>a+i.kg*i.price,0),kgp=cost/batch,rate=dailyAt(C,today);
- $('recmeta').textContent=fq(batch)+' kg aralashma';
- $('recrows').innerHTML=R.map(i=>`<tr><td class="l">${esc(i.name)}</td><td>${fq(i.kg)}</td><td>${(i.kg/batch*100).toFixed(i.kg/batch<.01?2:1).replace('.',',')}%</td><td>${fmt(i.price)}</td><td>${fmt(i.kg*i.price)}</td></tr>`).join('');
- $('recfoot').innerHTML=`<tr><td class="l">Jami</td><td>${fq(batch)}</td><td>100%</td><td>${fmt(kgp)}</td><td>${fmt(cost)}</td></tr>`;
- $('rectiles').innerHTML=
-  tile('1 kg yem tannarxi',fmt(kgp)+'<small>soʻm</small>','hl')+
-  tile('Kunlik sarf (reja)',fmt(rate)+'<small>kg</small>')+
-  tile('Kunlik yem xarajati (reja)',short(rate*kgp)+'<small>soʻm</small>')+
-  tile('Oylik yem xarajati (reja)',short(rate*kgp*30)+'<small>soʻm</small>');
- const off=C.items.filter(i=>!(i.kg>0)).map(i=>i.name);
- $('recnote').textContent=(off.length?'Retseptda yoʻq: '+off.join(', ')+'. ':'')+'Narxlar — admin panelda kiritilgan soʻnggi narxlar. Kunlik sarf (reja) — har tovuqqa kuniga 125 g hisobidagi taxmin; haqiqiy sarf pastda.';
- // Ketma-ket sanoqlar orasidagi haqiqiy sarf (yangisi tepada)
- const CS=[...(ST.counts||[])].sort((a,b)=>a.date.localeCompare(b.date)),rows=[];
- for(let k=CS.length-1;k>0;k--){
-  const X=feedUsed(C,ST.recs,CS[k-1],CS[k]);if(!X.items.length||!X.days)continue;
-  const h=avgHens(LAY,X.from,X.to),pd=X.kg/X.days;
-  rows.push(`<tr><td class="l">${dayLabel(addDays(X.from,1))} – ${dayLabel(X.to)}</td><td>${X.days}</td><td>${fmt(X.kg)}</td><td><b>${fmt(pd)}</b></td><td>${h?fmt(pd/h*1000)+' g':'—'}</td><td>${fmt(X.sum/X.days)}</td></tr>`);
- }
- $('actrows').innerHTML=rows.join('')||`<tr><td colspan="6" class="empty">${CS.length?'Hozircha bitta sanoq bor ('+dayLabel(CS[0].date)+'). Keyingi sanoqdan keyin haqiqiy sarf shu yerda chiqadi.':'Ombor sanogʻi hali kiritilmagan'}</td></tr>`;
- $('actnote').textContent='Sarf = oldingi sanoqdagi qoldiq + oraliqda kelgan − keyingi sanoqdagi qoldiq. Omborni har oy oxirgi kuni kechqurun sanab, admin panelga kiritsangiz, har oyning aniq yem rasxodi chiqadi.';
- $('recCard').hidden=false;
-}
-
 /* ---------- Oylik hisobot ---------- */
+const itemOf=id=>((ST&&ST.cfg.items)||[]).find(i=>i.id===id)||{id,name:id,price:0,kg:0};
 const RC={};
 let RM=[],ri=-1;
 const monthTitle=m=>{const s=monthName(m);return s[0].toUpperCase()+s.slice(1)+' '+m.slice(0,4)};
@@ -513,7 +469,7 @@ async function load(){
  const from=iso(new Date(now.getFullYear(),now.getMonth()-3,1));
  try{
   const [e,l,st]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null)]);
-  E=e;LAY=l;ST=st;EFROM=from;actual();layInit();recipeShow();repInit();
+  E=e;LAY=l;ST=st;EFROM=from;actual();layInit();repInit();
   $('err').hidden=true;
  }catch(err){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+err.message;$('err').hidden=false}
 }
