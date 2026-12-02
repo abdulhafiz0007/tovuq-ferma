@@ -32,12 +32,14 @@
 .list .d{display:flex;justify-content:space-between;background:var(--soft);border-radius:8px;padding:6px 10px;margin-top:12px;font-size:13px;font-weight:600}
 .list .d:first-child{margin-top:0}
 .list .d span:last-child{font-variant-numeric:tabular-nums}
+.more{width:100%;justify-content:center;margin-top:12px;color:var(--mut)}
 </style>
 </head>
 <body>
 <header class="top">
  <div class="in">
   <div class="brand"><i aria-hidden="true">♞</i><div>Otxona<small>Xarajatlar hisobi</small></div></div>
+  <a class="btn ghost" href="/otxona/admin">Admin panel</a>
  </div>
 </header>
 <main>
@@ -66,6 +68,7 @@
 <section class="card">
  <div class="ch"><h2 id="listT">Barcha xarajatlar</h2><span class="meta" id="listN"></span></div>
  <div class="list" id="list"></div>
+ <button class="ghost more" id="more" hidden></button>
 </section>
 </main>
 <script src="/common.js"></script>
@@ -85,7 +88,7 @@ function render(){
  $('months').innerHTML=ms.length?[...ms].reverse().map(m=>`<button class="mon" data-m="${m}" aria-pressed="${m===sel}"><div class="t"><span>${monthTitleOt(m)}${m===cur?' (davom etmoqda)':''}</span><b>${fmt(byM[m])}</b></div><div class="b"><i style="width:${byM[m]/max*100}%"></i></div></button>`).join(''):'<div class="empty">Hali xarajat kiritilmagan</div>';
  $('months').querySelectorAll('.mon').forEach(b=>b.onclick=()=>{sel=sel===b.dataset.m?'':b.dataset.m;render();if(sel&&innerWidth<700)$('selT').scrollIntoView({behavior:'smooth',block:'start'})});
 
- const S=sel?L.filter(e=>ym(e.date)===sel):L,st=sumOf(S);
+ S=sel?L.filter(e=>ym(e.date)===sel):L;const st=sumOf(S);
  $('selT').textContent=sel?monthTitleOt(sel)+' · '+money(st):'Hamma oylar · '+money(st);
  $('all').hidden=!sel;
  const bc={};for(const e of S)bc[e.cat]=(bc[e.cat]||0)+e.amount;
@@ -94,14 +97,34 @@ function render(){
 
  $('listT').textContent=sel?monthTitleOt(sel)+' xarajatlari':'Barcha xarajatlar';
  $('listN').textContent=S.length+' ta yozuv';
- let h='',d='';
- for(const e of S){
-  if(e.date!==d){d=e.date;const ds=sumOf(S.filter(x=>x.date===d));h+=`<div class="d"><span>${dayLabel(d)} ${d.slice(0,4)}</span><span>${fmt(ds)}</span></div>`}
-  h+=`<div class="r"><span>${esc(e.name)}<small>${esc(otCat(e.cat))}</small></span><b>${fmt(e.amount)}</b></div>`;
- }
- $('list').innerHTML=h||'<div class="empty">Xarajat yoʻq</div>';
+ DT={};for(const e of S)DT[e.date]=(DT[e.date]||0)+e.amount;
+ shown=0;$('list').innerHTML=S.length?'':'<div class="empty">Xarajat yoʻq</div>';
+ more();fill();
 }
 $('all').onclick=()=>{sel='';render()};
+
+// Roʻyxat qismlab chiqadi: pastga tushgan sari keyingi PAGE ta yozuv qoʻshiladi
+const PAGE=25;
+let S=[],DT={},shown=0;
+function more(){
+ const to=Math.min(S.length,shown+PAGE);
+ let h='',d=shown?S[shown-1].date:'';
+ for(let i=shown;i<to;i++){
+  const e=S[i];
+  if(e.date!==d){d=e.date;h+=`<div class="d"><span>${dayLabel(d)} ${d.slice(0,4)}</span><span>${fmt(DT[d])}</span></div>`}
+  h+=`<div class="r"><span>${esc(e.name)}<small>${esc(otCat(e.cat))}</small></span><b>${fmt(e.amount)}</b></div>`;
+ }
+ $('list').insertAdjacentHTML('beforeend',h);shown=to;
+ $('more').hidden=shown>=S.length;
+ $('more').textContent=`Yana koʻrsatish · ${S.length-shown} ta qoldi`;
+}
+// Tugma ekranga yaqinlashsa (400px qolganda), ekran toʻlguncha qoʻshib boradi
+function fill(){
+ for(let n=0;n<20&&shown<S.length&&$('more').getBoundingClientRect().top<innerHeight+400;n++)more();
+}
+$('more').onclick=more;
+if('IntersectionObserver' in window)
+ new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))fill()},{rootMargin:'0px 0px 400px 0px'}).observe($('more'));
 async function load(){
  try{L=await getOtList();$('err').hidden=true;render()}
  catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
