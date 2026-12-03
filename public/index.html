@@ -197,7 +197,9 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  <p class="lnote" id="rnote" hidden></p>
  <div class="scroll"><table class="pl" id="rpl"><tbody><tr><td class="empty">Yuklanmoqda…</td></tr></tbody></table></div>
  <h3>Tovuqlar va tuxum</h3>
- <div class="tiles" id="rlay"></div>
+ <div class="scroll"><table class="pl" id="rlay"></table></div>
+ <!-- Omborga kelgan yem: noyabr maʼlumoti aniqlanguncha vaqtincha yashirilgan -->
+ <div id="ryBox" hidden>
  <h3 id="ryh">Omborga kelgan yem</h3>
  <div class="scroll"><table>
   <thead id="ryhead"></thead>
@@ -205,6 +207,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  </table></div>
  <div class="tiles" id="rytiles"></div>
  <p class="note" id="rynote"></p>
+ </div>
 </section>
 
 <section class="card" id="d30">
@@ -243,16 +246,14 @@ function actual(){
  const now=new Date(),today=iso(now),mk=ym(today),dn=now.getDate(),pmk=prevYm(mk);
  const fx=fixedCosts(E,today);
  const S=periodStats(E,mk,dn,fx),PS=periodStats(E,pmk,Math.min(dn,daysIn(pmk)),fx);
- // Bugun hali hech narsa kiritilmagan boʻlsa, oxirgi kiritilgan kun (odatda kecha) koʻrsatiladi
- const sd=E.some(e=>e.date===today)?today:(E.map(e=>e.date).filter(d=>d<today).sort().pop()||today);
- const T=dayStats(E,sd,fx),wait=sd!==today,dw=sd===today?'Bugungi':sd===addDays(today,-1)?'Kechagi':dayLabel(sd);
- const waitSub=wait?'<span class="wait">bugungi hali kiritilmagan</span>':'';
+ // Har doim bugungi kun koʻrsatiladi (kiritilmagan boʻlsa — 0)
+ const sd=today,T=dayStats(E,sd,fx),dw='Bugungi';
  const net=S.in-S.out,pnet=PS.in-PS.out;
  FX=fx;SD=sd;
 
  $('hLbl').textContent=`Shu oy sof foyda · ${MO[now.getMonth()]} 1–${dn}`;
  $('hNet').textContent=money(net);
- $('hIn').textContent=short(S.in);$('hOut').textContent=short(S.out);$('hToday').textContent=short(T.in-T.out);$('hTodayL').textContent=dw+' sof'+(wait?' (bugungi yoʻq)':'');
+ $('hIn').textContent=short(S.in);$('hOut').textContent=short(S.out);$('hToday').textContent=short(T.in-T.out);$('hTodayL').textContent=dw+' sof';
  if(PS.L.length){
   const d=net-pnet;
   $('hDelta').innerHTML=`<span class="delta">${d>=0?'▲':'▼'} ${short(Math.abs(d))} soʻm</span><small style="opacity:.85">oʻtgan oyning shu davriga nisbatan (${short(pnet)})</small>`;
@@ -262,8 +263,8 @@ function actual(){
  const kl=S.L.reduce((a,e)=>a+((e.cat==='tuxum'||e.cat==='siniq')&&e.qty?e.qty:0),0);
  const sk=S.L.reduce((a,e)=>a+(e.cat==='siniq'&&e.qty?e.qty:0),0);
  $('kpis').innerHTML=[
-  ['<i class="dot d-in"></i>'+dw+' kirim',short(T.in)+U,'in',waitSub],
-  ['<i class="dot d-out"></i>'+dw+' chiqim',short(T.out)+U,'out',waitSub],
+  ['<i class="dot d-in"></i>'+dw+' kirim',short(T.in)+U,'in'],
+  ['<i class="dot d-out"></i>'+dw+' chiqim',short(T.out)+U,'out'],
   ['Oʻrtacha kunlik sof',`<span class="${net<0?'neg':'pos'}">${short(net/dn)}</span>${U}`],
   ['Oʻrtacha kunlik chiqim',short(S.out/dn)+U],
   ['Shu oy sotilgan tuxum',fmt(kl)+'<small>klitka</small>','egg'],
@@ -429,16 +430,26 @@ async function repShow(i){
 
  // Tovuqlar va tuxum: oy davomidagi yigʻim
  const LDm=layDays().filter(d=>ym(d.date)===m),sm=f=>LDm.reduce((a,d)=>a+(f(d)||0),0);
+ // Jadval: oy boʻyicha jami va kuniga oʻrtacha (kiritilgan kunlar boʻyicha)
  if(LDm.length){
-  const eggs=sm(d=>d.eggs),hens=sm(d=>d.hens),last=LDm[LDm.length-1];
+  const eggs=sm(d=>d.eggs),hens=sm(d=>d.hens),first=LDm[0],last=LDm[LDm.length-1],k=LDm.length,dead=sm(d=>d.dead);
+  const v=(x,u)=>fmt(x)+`<small>${u}</small>`;
+  // Telefonda "kuniga oʻrtacha" ustuni yashiriladi va nom ostida chiqadi
+  const r=(l,tot,avg,cls='',vc='')=>`<tr class="${cls}"><td class="l">${l}${avg?`<span class="c mob">kuniga ${avg}</span>`:''}</td><td class="${vc}">${tot}</td><td class="dsk">${avg}</td></tr>`;
+  const sec=l=>`<tr class="sec"><td class="l">${l}</td><td></td><td class="dsk"></td></tr>`;
   $('rlay').innerHTML=
-   tile('Olingan tuxum',fmt(eggs)+'<small>dona</small>')+
-   tile('Chiqqan klitka',fmt(sm(d=>d.trays!=null?d.trays:d.eggs/30))+'<small>klitka</small>')+
-   tile('Oʻrtacha tuxum berish',pctStr(hens?eggs/hens*100:null),'hl')+
-   tile('Oʻlgan tovuqlar',fmt(sm(d=>d.dead))+'<small>bosh</small>',sm(d=>d.dead)?'bad':'')+
-   tile('Siniq tuxum',fmt(sm(d=>d.broken))+'<small>klitka</small>')+
-   tile('Oy oxirida tovuqlar',fmt(last.hens)+'<small>bosh</small>');
- }else $('rlay').innerHTML='<div class="empty wide">Bu oyda kiritilmagan</div>';
+   `<thead><tr><th class="l">Koʻrsatkich</th><th>Oy boʻyicha</th><th class="dsk">Kuniga oʻrtacha</th></tr></thead><tbody>`+
+   sec('Tovuqlar')+
+   r(`Oy boshida <span class="c">${dayLabel(first.date)}</span>`,v(first.hens,'bosh'),'','it')+
+   r('Oʻlgan tovuqlar',v(dead,'bosh'),fq(dead/k),'it',dead?'neg':'')+
+   r(`Oy oxirida <span class="c">${dayLabel(last.date)}</span>`,v(last.hens,'bosh'),'','it')+
+   sec('Tuxum')+
+   r('Olingan tuxum',v(eggs,'dona'),fmt(eggs/k),'it')+
+   r('Chiqqan klitka',v(sm(d=>d.trays!=null?d.trays:d.eggs/30),'klitka'),fmt(sm(d=>d.trays!=null?d.trays:d.eggs/30)/k),'it')+
+   r('Siniq tuxum',v(sm(d=>d.broken),'klitka'),fq(sm(d=>d.broken)/k),'it')+
+   r('Oʻrtacha tuxum berish',pctStr(hens?eggs/hens*100:null),'','net','pos')+
+   `</tbody>`+(k<n?`<caption class="note" style="caption-side:bottom;text-align:left">${n} kundan ${k} kuni kiritilgan — oʻrtacha shu kunlar boʻyicha</caption>`:'');
+ }else $('rlay').innerHTML='<tbody><tr><td class="empty">Bu oyda kiritilmagan</td></tr></tbody>';
 
  // Yem: oy boshida va oxirida ombor sanalgan boʻlsa — haqiqiy sarf, aks holda kelgan yem kunlarga boʻlinadi
  const R=ST?ST.recs.filter(r=>ym(r.date)===m&&r.date<=today):[],by={};
