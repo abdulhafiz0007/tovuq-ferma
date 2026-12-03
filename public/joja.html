@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8A6510">
+<meta name="robots" content="noindex">
+<title>Joʻja partiyasi</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+:root{--hero:#8A6510;--cout:#C08A1E}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hero:#5E4609;--cout:#D9A440}}
+:root[data-theme="dark"]{--hero:#5E4609;--cout:#D9A440}
+.brand i{background:var(--hero)}
+.err{background:var(--rbg);color:var(--r);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.hero .side b{white-space:nowrap}
+.list .r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.list .r:last-child{border:0}
+.list .r small{display:block;color:var(--mut);font-size:12px}
+.list .r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.list .d{display:flex;justify-content:space-between;background:var(--soft);border-radius:8px;padding:6px 10px;margin-top:12px;font-size:13px;font-weight:600}
+.list .d:first-child{margin-top:0}
+.list .d span:last-child{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="in">
+  <div class="brand"><i aria-hidden="true">◒</i><div>1-sex: joʻja partiyasi<small id="age">Xarajatlar hisobi</small></div></div>
+  <a class="btn ghost" href="/joja/admin">Admin panel</a>
+ </div>
+</header>
+<main>
+<div class="err" id="err" hidden></div>
+
+<section class="hero">
+ <div><small>Jami xarajat</small><div class="big" id="hTot">—</div></div>
+ <div class="side">
+  <div><small>Joʻja soni</small><b id="hN">—</b></div>
+  <div><small>1 joʻjaga tushgan</small><b id="hPer">—</b></div>
+ </div>
+</section>
+
+<div class="grid g2">
+ <section class="card">
+  <div class="ch"><h2>Nimaga ketgan</h2><span class="meta" id="catN"></span></div>
+  <div id="cats"><div class="empty">Yuklanmoqda…</div></div>
+ </section>
+ <section class="card">
+  <div class="ch"><h2>Barcha xarajatlar</h2><span class="meta" id="listN"></span></div>
+  <div class="list" id="list"></div>
+ </section>
+</div>
+<p class="note" style="margin-top:0">Joʻja xarajatlari tovuq fermasining kirim-chiqimi va sof foydasiga qoʻshilmaydi — alohida hisob.</p>
+</main>
+<script src="/common.js"></script>
+<script src="/joja.js"></script>
+<script>
+function render(L){
+ const today=iso(new Date()),tot=L.reduce((a,e)=>a+e.amount,0);
+ const J=L.filter(e=>e.cat==='joja'),n=J.reduce((a,e)=>a+(e.qty||0),0),arr=J.map(e=>e.date).sort()[0];
+ $('age').textContent=!arr?'Xarajatlar hisobi':arr>today?dayLabel(arr)+(arr===addDays(today,1)?' (ertaga)':'')+' keladi':
+  `${Math.round((parseISO(today)-parseISO(arr))/864e5)+1} kunlik · ${dayLabel(arr)}da kelgan`;
+ $('hTot').textContent=money(tot);
+ $('hN').textContent=n?fmt(n)+' bosh':'—';
+ $('hPer').textContent=n?fmt(tot/n)+' soʻm':'—';
+ const bc={};for(const e of L)bc[e.cat]=(bc[e.cat]||0)+e.amount;
+ const cm=Math.max(1,...Object.values(bc));
+ $('catN').textContent=money(tot);
+ $('cats').innerHTML=Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar"><div class="t"><span>${esc(jojaCat(c))}</span><span>${fmt(v)} · ${(v/tot*100).toFixed(1).replace('.',',')}%</span></div><div class="b"><i style="width:${v/cm*100}%"></i></div></div>`).join('')||'<div class="empty">Hali xarajat kiritilmagan</div>';
+ // Roʻyxat sanalar boʻyicha guruhlanadi
+ const DT={};for(const e of L)DT[e.date]=(DT[e.date]||0)+e.amount;
+ let h='',d='';
+ for(const e of L){
+  if(e.date!==d){d=e.date;h+=`<div class="d"><span>${dayLabel(d)}</span><span>${fmt(DT[d])}</span></div>`}
+  h+=`<div class="r"><span>${esc(e.name)}<small>${esc(jojaCat(e.cat))}${e.qty?' · '+fq(e.qty)+' '+jojaUnit(e.cat):''}</small></span><b>${fmt(e.amount)}</b></div>`;
+ }
+ $('list').innerHTML=h||'<div class="empty">Xarajat yoʻq</div>';
+ $('listN').textContent=L.length+' ta yozuv';
+}
+async function load(){
+ try{render(await getJoja());$('err').hidden=true}
+ catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
+}
+load();setInterval(load,60000);
+</script>
+</body>
+</html>

@@ -590,11 +590,85 @@ app.delete('/api/ot/:id', auth, async (req, res) => {
   try { res.json({ ok: await delOt(req.params.id) }); } catch (err) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
+/* ---------- 1-sex joʻja partiyasi xarajatlari (fermaning kirim-chiqimidan alohida) ---------- */
+// Yozuv: {id, date, cat, name, qty?, amount}. Baza boʻsh boʻlsa, boshlangʻich yozuvlar bir marta yuklanadi.
+const JOJA_CATS = ['joja', 'vaksina', 'yoqilgi', 'yem', 'ish', 'elektr', 'boshqa'];
+const JOJA_SEED = [
+  { id: 'seedjoja1', date: '2026-12-04', cat: 'joja', name: '58 000 ta joʻja × 10 800 soʻm', qty: 58000, amount: 626400000, ts: 1 },
+  { id: 'seedjoja2', date: '2026-12-03', cat: 'yoqilgi', name: 'Saralka 200 litr × 14 500 soʻm (joʻjaxonaga)', qty: null, amount: 2900000, ts: 2 },
+  { id: 'seedjoja3', date: '2026-12-03', cat: 'vaksina', name: 'Joʻja vaksinasi', qty: null, amount: 9400000, ts: 3 },
+  { id: 'seedjoja4', date: '2026-12-03', cat: 'yoqilgi', name: 'Propan (joʻjaxonani isitish)', qty: null, amount: 2800000, ts: 4 }
+];
+const JFILE = path.join(path.dirname(FILE), 'joja.json');
+const writeJF = d => { fs.mkdirSync(path.dirname(JFILE), { recursive: true }); fs.writeFileSync(JFILE, JSON.stringify(d)); };
+async function getJojaAll() {
+  if (R_URL && R_TOKEN) {
+    const [h, seeded] = await pipeline([['HGETALL', 'ferma:joja'], ['GET', 'ferma:joja:seeded']]);
+    if (!seeded && (await redis(['SET', 'ferma:joja:seeded', '1', 'NX'])) === 'OK') {
+      await redis(['HSET', 'ferma:joja', ...JOJA_SEED.flatMap(e => [e.id, JSON.stringify(e)])]);
+      return JOJA_SEED.slice();
+    }
+    const out = [];
+    for (let i = 1; i < (h || []).length; i += 2) out.push(JSON.parse(h[i]));
+    return out;
+  }
+  try { return Object.values(JSON.parse(fs.readFileSync(JFILE, 'utf8'))); }
+  catch { writeJF(Object.fromEntries(JOJA_SEED.map(e => [e.id, e]))); return JOJA_SEED.slice(); }
+}
+async function putJoja(e) {
+  if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:joja', e.id, JSON.stringify(e)]);
+  const d = Object.fromEntries((await getJojaAll()).map(x => [x.id, x])); d[e.id] = e; writeJF(d);
+}
+async function delJoja(id) {
+  if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:joja', id])) > 0;
+  const d = Object.fromEntries((await getJojaAll()).map(x => [x.id, x]));
+  if (!d[id]) return false;
+  delete d[id]; writeJF(d); return true;
+}
+function cleanJoja(b) {
+  b = b || {};
+  if (!validDate(b.date)) return 'Sana notoʻgʻri';
+  if (!JOJA_CATS.includes(b.cat)) return 'Toifa notoʻgʻri';
+  const name = String(b.name || '').trim().slice(0, 120);
+  if (!name) return 'Nima uchun ekanini yozing';
+  const amount = Math.round(Number(b.amount));
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) return 'Summa notoʻgʻri';
+  let qty = null;
+  if (b.qty != null && b.qty !== '') {
+    qty = Number(b.qty);
+    if (!Number.isFinite(qty) || qty <= 0 || qty > 1e8) return 'Miqdor notoʻgʻri';
+  }
+  return { date: b.date, cat: b.cat, name, qty, amount };
+}
+app.get('/api/joja', async (req, res) => {
+  try { res.json((await getJojaAll()).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0))); }
+  catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
+});
+app.post('/api/joja', auth, async (req, res) => {
+  const e = cleanJoja(req.body);
+  if (typeof e === 'string') return res.status(400).json({ error: e });
+  e.id = crypto.randomBytes(6).toString('hex'); e.ts = Date.now();
+  try { await putJoja(e); res.json(e); } catch (err) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.put('/api/joja/:id', auth, async (req, res) => {
+  if (!OT_ID.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
+  const e = cleanJoja(req.body);
+  if (typeof e === 'string') return res.status(400).json({ error: e });
+  e.id = req.params.id; e.ts = Date.now();
+  try { await putJoja(e); res.json(e); } catch (err) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.delete('/api/joja/:id', auth, async (req, res) => {
+  if (!OT_ID.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
+  try { res.json({ ok: await delJoja(req.params.id) }); } catch (err) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
+});
+
 /* ---------- Sahifalar ---------- */
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/yigim', (req, res) => res.sendFile(path.join(__dirname, 'public', 'yigim.html')));
 app.get('/otxona', (req, res) => res.sendFile(path.join(__dirname, 'public', 'otxona.html')));
 app.get('/otxona/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'otxona-admin.html')));
+app.get('/joja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'joja.html')));
+app.get('/joja/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'joja-admin.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 module.exports = app;

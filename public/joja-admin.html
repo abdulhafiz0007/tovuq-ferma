@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Joʻja admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+:root{--btn:#8A6510}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--btn:#8F6B14}}
+:root[data-theme="dark"]{--btn:#8F6B14}
+.brand i{background:var(--btn)}
+.login{max-width:380px;margin:8vh auto 0}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form-grid .wide{grid-column:1/-1}
+@media (max-width:520px){.form-grid{grid-template-columns:minmax(0,1fr)}}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.editing{border-color:var(--y);box-shadow:0 0 0 3px color-mix(in srgb,var(--y) 25%,transparent)}
+td.nm{white-space:normal;min-width:160px}
+td.nm small{display:block;color:var(--mut);font-size:12px}
+.sum3{display:grid;gap:12px}
+.sum3 .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.sum3 .row:last-child{border:0;padding:0}
+.sum3 .row b{font-size:20px;font-variant-numeric:tabular-nums}
+.sum3 .row span{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="in">
+  <div class="brand"><i aria-hidden="true">◒</i><div>Joʻja partiyasi<small>Admin panel</small></div></div>
+  <a class="btn ghost" href="/joja">Xarajatlar</a>
+  <button class="ghost" id="out" hidden>Chiqish</button>
+ </div>
+</header>
+<main>
+
+<section class="card login" id="login" hidden>
+ <h1>Kirish</h1>
+ <p class="note" style="margin:0 0 16px">Ferma admin panelining login va paroli bilan kiriladi.</p>
+ <form id="lform" class="f" style="grid-template-columns:1fr">
+  <div><label for="u">Login</label><input id="u" autocomplete="username" required></div>
+  <div><label for="p">Parol</label><input id="p" type="password" autocomplete="current-password" required></div>
+  <div class="actions" style="margin:0"><button>Kirish</button><span class="note neg" id="lerr" style="margin:0" role="alert"></span></div>
+ </form>
+</section>
+
+<section id="panel" hidden>
+ <div class="grid g32">
+  <form class="card" id="eform" autocomplete="off">
+   <div class="ch"><h2 id="ftitle">Yangi xarajat</h2></div>
+   <div class="form-grid">
+    <div><label for="fdate">Sana</label><input id="fdate" type="date" required></div>
+    <div><label for="fcat">Toifa</label><select id="fcat"></select></div>
+    <div class="wide"><label for="fname">Nima uchun</label><input id="fname" maxlength="120" required placeholder="masalan: Propan 2 ballon, Vaksina (Gumboro)"></div>
+    <div id="fqtyBox"><label for="fqty" id="fqtyL">Miqdor</label><input id="fqty" inputmode="decimal"></div>
+    <div><label for="famt">Summa, soʻm</label><input id="famt" inputmode="numeric" required placeholder="masalan: 2 800 000"></div>
+   </div>
+   <div class="actions">
+    <button id="fsave">Qoʻshish</button>
+    <button type="button" class="ghost" id="fcancel" hidden>Bekor qilish</button>
+    <span class="note" id="fmsg" style="margin:0" role="status"></span>
+   </div>
+  </form>
+  <div class="card">
+   <div class="ch"><h2>Jami</h2></div>
+   <div class="sum3" id="sum"></div>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="ch"><h2>Yozuvlar</h2><span class="meta" id="cnt"></span></div>
+  <div class="scroll"><table>
+   <thead><tr><th class="l">Sana</th><th class="l">Nima uchun</th><th>Miqdor</th><th>Summa</th><th style="width:80px"></th></tr></thead>
+   <tbody id="rows"></tbody>
+  </table></div>
+ </div>
+</section>
+</main>
+<script src="/common.js"></script>
+<script src="/joja.js"></script>
+<script>
+let all=[],editId=null;
+const F={date:$('fdate'),cat:$('fcat'),name:$('fname'),qty:$('fqty'),amt:$('famt')};
+F.cat.innerHTML=Object.entries(JOJA_CAT).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join('');
+// Miqdor faqat birligi bor toifada (joʻja — bosh, yem — kg)
+const syncQty=()=>{const u=jojaUnit(F.cat.value);$('fqtyBox').hidden=!u;$('fqtyL').textContent='Miqdor'+(u?', '+u:'');if(!u)F.qty.value=''};
+F.cat.onchange=syncQty;
+const num=s=>Number(String(s).replace(/[\s ]/g,'').replace(',','.'));
+F.amt.addEventListener('input',()=>{const v=F.amt.value.replace(/\D/g,'');F.amt.value=v?fmt(+v):''});
+
+function resetForm(){
+ editId=null;$('eform').classList.remove('editing');$('ftitle').textContent='Yangi xarajat';$('fsave').textContent='Qoʻshish';$('fcancel').hidden=true;
+ F.name.value=F.amt.value=F.qty.value='';
+}
+$('fcancel').onclick=()=>{resetForm();$('fmsg').textContent=''};
+
+$('eform').onsubmit=async ev=>{
+ ev.preventDefault();
+ const amount=num(F.amt.value);
+ if(!(amount>0)){$('fmsg').textContent='Summani kiriting';F.amt.focus();return}
+ const body={date:F.date.value,cat:F.cat.value,name:F.name.value,qty:F.qty.value?num(F.qty.value):null,amount};
+ const b=$('fsave');b.disabled=true;$('fmsg').textContent='';
+ const r=await fetch(editId?'/api/joja/'+editId:'/api/joja',{method:editId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>null);
+ b.disabled=false;
+ if(!r){$('fmsg').textContent='Internet yoʻq — saqlanmadi';return}
+ if(r.status===401){location.reload();return}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){$('fmsg').textContent=j.error||'Saqlab boʻlmadi';return}
+ toast(editId?'Oʻzgartirildi':'Qoʻshildi: '+money(j.amount));
+ resetForm();F.name.focus();load();
+};
+
+function edit(id){
+ const e=all.find(x=>x.id===id);if(!e)return;
+ editId=id;F.date.value=e.date;F.cat.value=e.cat;syncQty();F.name.value=e.name;F.qty.value=e.qty||'';F.amt.value=fmt(e.amount);
+ $('eform').classList.add('editing');$('ftitle').textContent='Xarajatni tahrirlash';$('fsave').textContent='Saqlash';$('fcancel').hidden=false;
+ $('eform').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function del(id){
+ const e=all.find(x=>x.id===id);if(!e)return;
+ if(!confirm(`${dayLabel(e.date)}: ${e.name} — ${money(e.amount)}\n\nShu yozuv oʻchirilsinmi?`))return;
+ const r=await fetch('/api/joja/'+id,{method:'DELETE'});
+ if(r.status===401){location.reload();return}
+ if(!r.ok){toast('Oʻchirib boʻlmadi');return}
+ if(editId===id)resetForm();
+ toast('Oʻchirildi');load();
+}
+
+function show(){
+ const tot=all.reduce((a,e)=>a+e.amount,0),n=all.reduce((a,e)=>a+(e.cat==='joja'&&e.qty||0),0);
+ $('sum').innerHTML=`<div class="row"><span>Jami xarajat</span><b>${fmt(tot)}</b></div><div class="row"><span>Joʻja soni</span><b>${fmt(n)}</b></div><div class="row"><span>1 joʻjaga tushgan</span><b>${n?fmt(tot/n):'—'}</b></div>`;
+ $('cnt').textContent=all.length+' ta yozuv';
+ $('rows').innerHTML=all.map(e=>`<tr><td class="l">${dayLabel(e.date)}</td><td class="l nm">${esc(e.name)}<small>${esc(jojaCat(e.cat))}</small></td><td>${e.qty?fq(e.qty)+' '+jojaUnit(e.cat):''}</td><td>${fmt(e.amount)}</td>
+  <td><button class="ico" data-ed="${e.id}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-del="${e.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
+  ||'<tr><td colspan="5" class="empty">Hali xarajat yoʻq</td></tr>';
+ $('rows').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>edit(b.dataset.ed));
+ $('rows').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>del(b.dataset.del));
+}
+async function load(){
+ try{all=await getJoja()}catch(e){$('rows').innerHTML=`<tr><td colspan="5" class="empty neg">${esc(e.message)}</td></tr>`;return}
+ show();
+}
+
+async function init(){
+ let a=false;try{a=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}
+ $('login').hidden=a;$('panel').hidden=!a;$('out').hidden=!a;
+ if(a){F.date.value=iso(new Date());syncQty();load()}
+}
+$('lform').onsubmit=async ev=>{
+ ev.preventDefault();$('lerr').textContent='';
+ const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('u').value.trim(),password:$('p').value})});
+ if(r.ok){$('p').value='';init()}else{$('lerr').textContent=(await r.json().catch(()=>({}))).error||'Xatolik'}
+};
+$('out').onclick=async()=>{await fetch('/api/logout',{method:'POST'});location.reload()};
+init();
+</script>
+</body>
+</html>

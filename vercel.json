@@ -4,6 +4,8 @@
     { "source": "/yigim", "destination": "/yigim.html" },
     { "source": "/otxona", "destination": "/otxona.html" },
     { "source": "/otxona/admin", "destination": "/otxona-admin.html" },
+    { "source": "/joja", "destination": "/joja.html" },
+    { "source": "/joja/admin", "destination": "/joja-admin.html" },
     { "source": "/api/(.*)", "destination": "/api" }
   ]
 }
