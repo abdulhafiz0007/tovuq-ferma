@@ -77,10 +77,24 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 /* Oylik hisobot */
 #repCard{scroll-margin-top:70px}
 .rep h3{font-size:14px;font-weight:700;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
-.rep h3:first-of-type{border-top:0;padding-top:0;margin-top:4px}
-.rep .g2{gap:6px 24px;margin:0}
-.rep .g2 h4{font-size:13px;font-weight:600;color:var(--mut);margin:0;display:flex;align-items:center;gap:6px}
 .rep .tiles{margin-bottom:0}
+/* Hisob varaqasi: kirim, chiqim, sof foyda */
+.pl tr.sec td{padding:16px 10px 6px;font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.pl tr.sec:first-child td{padding-top:4px}
+.pl tr.sec .dot{margin-right:7px;vertical-align:0}
+.pl tr.it td.l{padding-left:22px}
+.pl td small{font-size:12px;color:var(--mut);margin-left:4px}
+.pl td .c{display:block;font-size:12px;color:var(--mut);white-space:normal}
+.pl td .e{color:var(--mut)}
+.pl .nw{white-space:nowrap}
+.pl tr.sub td{font-weight:700;background:var(--soft)}
+.pl tr.net td{font-weight:800;font-size:17px;background:var(--gbg);border-bottom:0;padding-top:12px;padding-bottom:12px}
+.pl tr.net.bad td{background:var(--rbg)}
+.pl tr.x td{font-size:13px;color:var(--mut);border-bottom:0;padding-top:7px;padding-bottom:0}
+.pl tr.x td:last-child{color:var(--ink);font-weight:600}
+.pl tr.net+tr.x td{padding-top:12px}
+.pl td .mob{display:none}
+@media (max-width:600px){.pl .dsk{display:none}.pl td .mob{display:block}.pl tr.it td.l{padding-left:14px}.pl tr.net td{font-size:16px}}
 #rytiles{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
 @media (max-width:600px){#rytiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 tfoot td{font-weight:700;border-bottom:0}
@@ -158,12 +172,6 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 <div class="hint" id="estnote" hidden style="margin:0 0 14px"></div>
 <div class="hint" id="empty" hidden style="margin-bottom:14px">Hali kirim-chiqim yozuvlari yoʻq. Admin panelda har kuni kiritib boring — bu yerda tahlil avtomatik chiqadi.</div>
 
-
-<section class="grid g2">
- <div class="card"><div class="ch"><h2>Chiqim tarkibi</h2><span class="meta" id="mname1"></span></div><div id="outBars"></div></div>
- <div class="card"><div class="ch"><h2>Kirim tarkibi</h2><span class="meta" id="mname2"></span></div><div id="inBars"></div></div>
-</section>
-
 <section class="card" id="layCard" style="margin-bottom:14px">
  <div class="ch">
   <h2>Tovuqlar va tuxum yigʻimi</h2>
@@ -187,12 +195,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
   </div>
  </div>
  <p class="lnote" id="rnote" hidden></p>
- <h3>Kirim va chiqim</h3>
- <div class="tiles" id="rtiles"><div class="empty wide">Yuklanmoqda…</div></div>
- <div class="grid g2" style="margin-top:12px">
-  <div><h4><i class="dot d-in"></i>Kirim tarkibi</h4><div id="rin"></div></div>
-  <div><h4><i class="dot d-out"></i>Chiqim tarkibi</h4><div id="rout"></div></div>
- </div>
+ <div class="scroll"><table class="pl" id="rpl"><tbody><tr><td class="empty">Yuklanmoqda…</td></tr></tbody></table></div>
  <h3>Tovuqlar va tuxum</h3>
  <div class="tiles" id="rlay"></div>
  <h3 id="ryh">Omborga kelgan yem</h3>
@@ -277,8 +280,6 @@ function actual(){
  $('c30').innerHTML=`30 kunda: kirim <b>${short(s30i)}</b>, chiqim <b>${short(s30o)}</b>, sof foyda <b class="${s30<0?'neg':'pos'}">${money(s30)}</b>`;
  $('ctrows').innerHTML=[...days30].reverse().map(d=>`<tr data-d="${d.date}" tabindex="0" title="Batafsil"><td class="l">${dayLabel(d.date)}</td><td>${dual(d.in)}</td><td>${dual(d.out)}</td><td class="${d.in-d.out<0?'neg':'pos'}">${dual(d.in-d.out)}</td></tr>`).join('');
 
- $('mname1').textContent=$('mname2').textContent=MO[now.getMonth()]+' 1–'+dn;
- $('outBars').innerHTML=catBars(S.outCats,'out',S.est);$('inBars').innerHTML=catBars(S.inCats,'in');
  $('empty').hidden=E.length>0;
 }
 
@@ -395,19 +396,36 @@ async function repShow(i){
  $('rnote').hidden=done;
  $('rnote').textContent=`Oy hali tugamagan — ${monthName(m)} 1–${n} boʻyicha`;
  let D;
- try{D=await monthEntries(m)}catch(e){$('rtiles').innerHTML=`<div class="empty wide neg">${esc(e.message)}</div>`;return}
+ try{D=await monthEntries(m)}catch(e){$('rpl').innerHTML=`<tbody><tr><td class="empty neg">${esc(e.message)}</td></tr></tbody>`;return}
  if(RM[ri]!==m)return;
  const S=periodStats(D.L,m,n,D.fx,done),net=S.in-S.out;
  const q=c=>S.L.reduce((a,e)=>a+(e.cat===c&&e.qty?e.qty:0),0),kl=q('tuxum')+q('siniq');
- $('rtiles').innerHTML=S.L.length?
-  tile('<i class="dot d-in"></i>Kirim',fmt(S.in)+'<small>soʻm</small>')+
-  tile('<i class="dot d-out"></i>Chiqim',fmt(S.out)+'<small>soʻm</small>')+
-  tile('Sof foyda',money(net).replace(' soʻm','<small>soʻm</small>'),net<0?'bad':'hl')+
-  tile('Oʻrtacha kunlik sof',short(net/n)+'<small>soʻm</small>',net<0?'bad':'')+
-  tile('Sotilgan tuxum',fmt(kl)+'<small>klitka</small>')+
-  tile('1 klitka tannarxi',kl?fmt(S.out/kl)+'<small>soʻm</small>':'—')
-  :'<div class="empty wide">Bu oyda kirim-chiqim kiritilmagan</div>';
- $('rin').innerHTML=catBars(S.inCats,'in');$('rout').innerHTML=catBars(S.outCats,'out',S.est);
+
+ // Hisob varaqasi: har bir tur — miqdor, oʻrtacha narx (faqat miqdori yozilgan yozuvlardan), summa
+ const fdays=S.fixMonth.total?Math.round(S.fix/S.fixMonth.total*daysIn(m)):0;
+ const line=(c,v)=>{
+  let qq=0,qa=0;for(const e of S.L)if(e.cat===c&&e.qty&&!isFixed(e)){qq+=e.qty;qa+=e.amount}
+  const u=(CAT[c]||{}).unit||'';
+  const cap=MONTHLY.has(c)&&(!done||S.est.includes(c))?(S.est.includes(c)?'taxminiy':`oylik toʻlovning ${fdays} kunlik ulushi`):'';
+  // Telefonda miqdor va narx ustunlari yashiriladi — ular nom ostida kichik qatorda chiqadi
+  return `<tr class="it"><td class="l">${esc(catName(c))}${qq?`<span class="c mob"><span class="nw">${fq(qq)}${u?' '+u:''}</span> × <span class="nw">${fmt(qa/qq)} soʻm</span></span>`:''}${cap?`<span class="c">${cap}</span>`:''}</td><td class="dsk">${qq?fq(qq)+(u?`<small>${u}</small>`:''):''}</td><td class="dsk">${qq?fmt(qa/qq):''}</td><td>${fmt(v)}</td></tr>`;
+ };
+ // colspan ishlatilmaydi: telefonda yashirilgan ustunlar bilan ustunlar siljib ketadi
+ const row=(cls,l,v,vc='')=>`<tr class="${cls}"><td class="l">${l}</td><td class="dsk"></td><td class="dsk"></td><td class="${vc}">${v}</td></tr>`;
+ const sgn=v=>(v<0?'−':'')+fmt(Math.abs(v));
+ const sec=(t,cats,tot)=>{
+  const isIn=t==='in',rows=Object.entries(cats).filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]);
+  return row('sec',`<i class="dot d-${t}"></i>${isIn?'Kirim':'Chiqim'}`,'')+
+   (rows.map(([c,v])=>line(c,v)).join('')||row('it','<span class="e">kiritilmagan</span>',''))+
+   row('sub','Jami '+(isIn?'kirim':'chiqim'),fmt(tot));
+ };
+ $('rpl').innerHTML=S.L.length?
+  '<thead><tr><th class="l">Turi</th><th class="dsk">Miqdor</th><th class="dsk">Oʻrtacha narx</th><th>Summa, soʻm</th></tr></thead><tbody>'+
+  sec('in',S.inCats,S.in)+sec('out',S.outCats,S.out)+
+  row('net'+(net<0?' bad':''),'Sof foyda',sgn(net),net<0?'neg':'pos')+
+  row('x','Kuniga oʻrtacha sof foyda',sgn(net/n),net<0?'neg':'')+
+  row('x',`1 klitka tannarxi <span class="f-full">(chiqim ÷ ${fmt(kl)} klitka)</span>`,kl?fmt(S.out/kl):'—')+'</tbody>'
+  :'<tbody><tr><td class="empty">Bu oyda kirim-chiqim kiritilmagan</td></tr></tbody>';
 
  // Tovuqlar va tuxum: oy davomidagi yigʻim
  const LDm=layDays().filter(d=>ym(d.date)===m),sm=f=>LDm.reduce((a,d)=>a+(f(d)||0),0);
