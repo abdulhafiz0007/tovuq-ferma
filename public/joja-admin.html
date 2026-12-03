@@ -31,6 +31,7 @@ td.nm small{display:block;color:var(--mut);font-size:12px}
 <header class="top">
  <div class="in">
   <div class="brand"><i aria-hidden="true">◒</i><div>Joʻja partiyasi<small>Admin panel</small></div></div>
+  <a class="btn ghost" href="/" aria-label="Ferma" title="Asosiy dashboard">←<span class="lbl"> Ferma</span></a>
   <a class="btn ghost" href="/joja">Xarajatlar</a>
   <button class="ghost" id="out" hidden>Chiqish</button>
  </div>
@@ -70,7 +71,8 @@ td.nm small{display:block;color:var(--mut);font-size:12px}
   </div>
  </div>
 
- <div class="grid g32">
+ <!-- Oʻlim hisobi vaqtincha yashirin -->
+ <div class="grid g32" style="display:none">
   <form class="card" id="dform" autocomplete="off">
    <div class="ch"><h2>Joʻja oʻlimi</h2></div>
    <div class="form-grid">
@@ -191,8 +193,7 @@ function showDead(n){
 function show(){
  const tot=all.reduce((a,e)=>a+e.amount,0),F_=jojaFlock(all,DEAD);
  $('sum').innerHTML=`<div class="row"><span>Jami xarajat</span><b>${fmt(tot)}</b></div><div class="row"><span>Kelgan joʻja</span><b>${fmt(F_.n)}</b></div>`+
-  `<div class="row"><span>Oʻlgan</span><b class="${F_.dead?'neg':''}">${fmt(F_.dead)}</b></div><div class="row"><span>Tirik</span><b>${fmt(F_.alive)}</b></div>`+
-  `<div class="row"><span>1 tirik joʻjaga tushgan</span><b>${F_.alive>0?fmt(tot/F_.alive):'—'}</b></div>`;
+  `<div class="row"><span>1 joʻjaga tushgan</span><b>${F_.alive>0?fmt(tot/F_.alive):'—'}</b></div>`;
  showDead(F_.n);
  $('cnt').textContent=all.length+' ta yozuv';
  $('rows').innerHTML=all.map(e=>`<tr><td class="l">${dayLabel(e.date)}</td><td class="l nm">${esc(e.name)}<small>${esc(jojaCat(e.cat))}</small></td><td>${e.qty?fq(e.qty)+' '+jojaUnit(e.cat):''}</td><td>${fmt(e.amount)}</td>
