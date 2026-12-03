@@ -70,8 +70,30 @@ td.nm small{display:block;color:var(--mut);font-size:12px}
   </div>
  </div>
 
+ <div class="grid g32">
+  <form class="card" id="dform" autocomplete="off">
+   <div class="ch"><h2>Joʻja oʻlimi</h2></div>
+   <div class="form-grid">
+    <div><label for="ddate">Sana</label><input id="ddate" type="date" required></div>
+    <div><label for="ddead">Oʻlgan joʻja, bosh</label><input id="ddead" inputmode="numeric" required placeholder="masalan: 35"></div>
+   </div>
+   <div class="actions">
+    <button id="dsave">Saqlash</button>
+    <span class="note" id="dmsg" style="margin:0" role="status"></span>
+   </div>
+   <p class="note">Kuniga bitta son. Shu kun avval kiritilgan boʻlsa, yangisi bilan almashadi.</p>
+  </form>
+  <div class="card">
+   <div class="ch"><h2>Oʻlim boʻyicha</h2><span class="meta" id="dcnt"></span></div>
+   <div class="scroll" style="max-height:300px"><table>
+    <thead><tr><th class="l">Sana</th><th>Oʻlgan</th><th>Tirik qoldi</th><th style="width:44px"></th></tr></thead>
+    <tbody id="drows"></tbody>
+   </table></div>
+  </div>
+ </div>
+
  <div class="card">
-  <div class="ch"><h2>Yozuvlar</h2><span class="meta" id="cnt"></span></div>
+  <div class="ch"><h2>Xarajatlar</h2><span class="meta" id="cnt"></span></div>
   <div class="scroll"><table>
    <thead><tr><th class="l">Sana</th><th class="l">Nima uchun</th><th>Miqdor</th><th>Summa</th><th style="width:80px"></th></tr></thead>
    <tbody id="rows"></tbody>
@@ -129,9 +151,49 @@ async function del(id){
  toast('Oʻchirildi');load();
 }
 
+/* ---------- Joʻja oʻlimi ---------- */
+let DEAD=[];
+$('ddead').addEventListener('input',()=>{$('ddead').value=$('ddead').value.replace(/\D/g,'')});
+// Sana tanlanganda shu kun avval kiritilgan boʻlsa, soni formaga chiqadi
+$('ddate').onchange=()=>{const r=DEAD.find(d=>d.date===$('ddate').value);$('ddead').value=r?r.dead:'';$('dsave').textContent=r?'Oʻzgartirish':'Saqlash'};
+$('dform').onsubmit=async ev=>{
+ ev.preventDefault();
+ const date=$('ddate').value,dead=$('ddead').value===''?NaN:+$('ddead').value;
+ if(!Number.isInteger(dead)){$('dmsg').textContent='Sonini kiriting';$('ddead').focus();return}
+ const b=$('dsave');b.disabled=true;$('dmsg').textContent='';
+ const r=await fetch('/api/joja/dead/'+date,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({dead})}).catch(()=>null);
+ b.disabled=false;
+ if(!r){$('dmsg').textContent='Internet yoʻq — saqlanmadi';return}
+ if(r.status===401){location.reload();return}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){$('dmsg').textContent=j.error||'Saqlab boʻlmadi';return}
+ toast(`${dayLabel(date)}: ${fmt(dead)} bosh saqlandi`);load();
+};
+async function delDead(date){
+ const d=DEAD.find(x=>x.date===date);if(!d)return;
+ if(!confirm(`${dayLabel(date)}: ${fmt(d.dead)} bosh oʻlgan — shu yozuv oʻchirilsinmi?`))return;
+ const r=await fetch('/api/joja/dead/'+date,{method:'DELETE'});
+ if(r.status===401){location.reload();return}
+ if(!r.ok){toast('Oʻchirib boʻlmadi');return}
+ toast('Oʻchirildi');load();
+}
+function showDead(n){
+ // Har kun oxirida tirik qolgan: joʻja soni − shu kungacha oʻlganlar
+ let left=n;const asc=[...DEAD].sort((a,b)=>a.date.localeCompare(b.date)),alive={};
+ for(const d of asc){left-=d.dead;alive[d.date]=left}
+ $('dcnt').textContent=DEAD.length?'jami '+fmt(DEAD.reduce((a,d)=>a+d.dead,0))+' bosh':'';
+ $('drows').innerHTML=DEAD.map(d=>`<tr><td class="l">${dayLabel(d.date)}</td><td class="neg">${fmt(d.dead)}</td><td>${n?fmt(alive[d.date]):''}</td><td><button class="ico del" data-dd="${d.date}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
+  ||'<tr><td colspan="4" class="empty">Hali kiritilmagan</td></tr>';
+ $('drows').querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>delDead(b.dataset.dd));
+ $('ddate').onchange();
+}
+
 function show(){
- const tot=all.reduce((a,e)=>a+e.amount,0),n=all.reduce((a,e)=>a+(e.cat==='joja'&&e.qty||0),0);
- $('sum').innerHTML=`<div class="row"><span>Jami xarajat</span><b>${fmt(tot)}</b></div><div class="row"><span>Joʻja soni</span><b>${fmt(n)}</b></div><div class="row"><span>1 joʻjaga tushgan</span><b>${n?fmt(tot/n):'—'}</b></div>`;
+ const tot=all.reduce((a,e)=>a+e.amount,0),F_=jojaFlock(all,DEAD);
+ $('sum').innerHTML=`<div class="row"><span>Jami xarajat</span><b>${fmt(tot)}</b></div><div class="row"><span>Kelgan joʻja</span><b>${fmt(F_.n)}</b></div>`+
+  `<div class="row"><span>Oʻlgan</span><b class="${F_.dead?'neg':''}">${fmt(F_.dead)}</b></div><div class="row"><span>Tirik</span><b>${fmt(F_.alive)}</b></div>`+
+  `<div class="row"><span>1 tirik joʻjaga tushgan</span><b>${F_.alive>0?fmt(tot/F_.alive):'—'}</b></div>`;
+ showDead(F_.n);
  $('cnt').textContent=all.length+' ta yozuv';
  $('rows').innerHTML=all.map(e=>`<tr><td class="l">${dayLabel(e.date)}</td><td class="l nm">${esc(e.name)}<small>${esc(jojaCat(e.cat))}</small></td><td>${e.qty?fq(e.qty)+' '+jojaUnit(e.cat):''}</td><td>${fmt(e.amount)}</td>
   <td><button class="ico" data-ed="${e.id}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-del="${e.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
@@ -140,14 +202,14 @@ function show(){
  $('rows').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>del(b.dataset.del));
 }
 async function load(){
- try{all=await getJoja()}catch(e){$('rows').innerHTML=`<tr><td colspan="5" class="empty neg">${esc(e.message)}</td></tr>`;return}
+ try{[all,DEAD]=await Promise.all([getJoja(),getJDead()])}catch(e){$('rows').innerHTML=`<tr><td colspan="5" class="empty neg">${esc(e.message)}</td></tr>`;return}
  show();
 }
 
 async function init(){
  let a=false;try{a=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}
  $('login').hidden=a;$('panel').hidden=!a;$('out').hidden=!a;
- if(a){F.date.value=iso(new Date());syncQty();load()}
+ if(a){F.date.value=$('ddate').value=iso(new Date());syncQty();load()}
 }
 $('lform').onsubmit=async ev=>{
  ev.preventDefault();$('lerr').textContent='';

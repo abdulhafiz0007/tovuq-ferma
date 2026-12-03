@@ -15,6 +15,8 @@
 .brand i{background:var(--hero)}
 .err{background:var(--rbg);color:var(--r);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
 .hero .side b{white-space:nowrap}
+.hero .side{display:grid;grid-template-columns:repeat(3,auto);gap:8px 28px}
+@media (max-width:600px){.hero .side{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .side>div:last-child{grid-column:1/-1}.dsk{display:none}}
 .list .r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
 .list .r:last-child{border:0}
 .list .r small{display:block;color:var(--mut);font-size:12px}
@@ -37,9 +39,18 @@
 <section class="hero">
  <div><small>Jami xarajat</small><div class="big" id="hTot">—</div></div>
  <div class="side">
-  <div><small>Joʻja soni</small><b id="hN">—</b></div>
-  <div><small>1 joʻjaga tushgan</small><b id="hPer">—</b></div>
+  <div><small>Tirik joʻja</small><b id="hN">—</b></div>
+  <div><small>Oʻlgan</small><b id="hDead">—</b></div>
+  <div><small>1 tirik joʻjaga tushgan</small><b id="hPer">—</b></div>
  </div>
+</section>
+
+<section class="card" style="margin-bottom:14px">
+ <div class="ch"><h2>Joʻja oʻlimi</h2><span class="meta" id="dN"></span></div>
+ <div class="scroll" style="max-height:340px"><table>
+  <thead><tr><th class="l">Sana</th><th>Oʻlgan, bosh</th><th class="dsk">Ulushi</th><th>Tirik qoldi</th></tr></thead>
+  <tbody id="drows"></tbody>
+ </table></div>
 </section>
 
 <div class="grid g2">
@@ -57,14 +68,21 @@
 <script src="/common.js"></script>
 <script src="/joja.js"></script>
 <script>
-function render(L){
+const pc=v=>(v*100).toFixed(2).replace('.',',')+'%';
+function render(L,D){
  const today=iso(new Date()),tot=L.reduce((a,e)=>a+e.amount,0);
- const J=L.filter(e=>e.cat==='joja'),n=J.reduce((a,e)=>a+(e.qty||0),0),arr=J.map(e=>e.date).sort()[0];
+ const J=L.filter(e=>e.cat==='joja'),arr=J.map(e=>e.date).sort()[0],{n,dead,alive}=jojaFlock(L,D);
  $('age').textContent=!arr?'Xarajatlar hisobi':arr>today?dayLabel(arr)+(arr===addDays(today,1)?' (ertaga)':'')+' keladi':
   `${Math.round((parseISO(today)-parseISO(arr))/864e5)+1} kunlik · ${dayLabel(arr)}da kelgan`;
  $('hTot').textContent=money(tot);
- $('hN').textContent=n?fmt(n)+' bosh':'—';
- $('hPer').textContent=n?fmt(tot/n)+' soʻm':'—';
+ $('hN').textContent=n?fmt(alive)+' bosh':'—';
+ $('hDead').textContent=n?fmt(dead)+(dead?' · '+pc(dead/n):''):'—';
+ $('hPer').textContent=alive>0?fmt(tot/alive)+' soʻm':'—';
+ // Oʻlim: har kun — oʻlgan, kelgan joʻjaga nisbatan ulushi, kun oxirida tirik qolgan
+ let left=n;const al={};for(const d of [...D].sort((a,b)=>a.date.localeCompare(b.date))){left-=d.dead;al[d.date]=left}
+ $('dN').textContent=D.length?`${D.length} kunda ${fmt(dead)} bosh`:'';
+ $('drows').innerHTML=D.map(d=>`<tr><td class="l">${dayLabel(d.date)}</td><td class="${d.dead?'neg':''}">${fmt(d.dead)}</td><td class="dsk">${n?pc(d.dead/n):''}</td><td>${n?fmt(al[d.date]):''}</td></tr>`).join('')
+  ||'<tr><td colspan="4" class="empty">Hali kiritilmagan</td></tr>';
  const bc={};for(const e of L)bc[e.cat]=(bc[e.cat]||0)+e.amount;
  const cm=Math.max(1,...Object.values(bc));
  $('catN').textContent=money(tot);
@@ -80,7 +98,7 @@ function render(L){
  $('listN').textContent=L.length+' ta yozuv';
 }
 async function load(){
- try{render(await getJoja());$('err').hidden=true}
+ try{const [L,D]=await Promise.all([getJoja(),getJDead()]);render(L,D);$('err').hidden=true}
  catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
 }
 load();setInterval(load,60000);

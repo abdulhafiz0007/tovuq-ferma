@@ -11,6 +11,17 @@ const JOJA_CAT = {
 };
 const jojaCat = k => (JOJA_CAT[k] || [k])[0];
 const jojaUnit = k => (JOJA_CAT[k] || [])[1] || '';
+// Kunlik oʻlim: [{date, dead}], yangi sana birinchi
+async function getJDead() {
+  const r = await fetch('/api/joja/dead', { cache: 'no-store' });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Server javob bermadi');
+  return r.json();
+}
+// Joʻja soni, jami oʻlgan, tirik qolgan
+function jojaFlock(L, D) {
+  const n = L.reduce((a, e) => a + (e.cat === 'joja' && e.qty || 0), 0), dead = D.reduce((a, d) => a + d.dead, 0);
+  return { n, dead, alive: n - dead };
+}
 async function getJoja() {
   const r = await fetch('/api/joja', { cache: 'no-store' });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Server javob bermadi');

@@ -662,6 +662,44 @@ app.delete('/api/joja/:id', auth, async (req, res) => {
   try { res.json({ ok: await delJoja(req.params.id) }); } catch (err) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
+// Joʻja oʻlimi: har kuni bitta yozuv {date, dead} (bosh). Redis: ferma:jojadead hash (sana → yozuv); fayl: joja-dead.json
+const JDFILE = path.join(path.dirname(FILE), 'joja-dead.json');
+async function getJDead() {
+  if (R_URL && R_TOKEN) {
+    const h = await redis(['HGETALL', 'ferma:jojadead']), out = [];
+    for (let i = 1; i < (h || []).length; i += 2) out.push(JSON.parse(h[i]));
+    return out;
+  }
+  try { return Object.values(JSON.parse(fs.readFileSync(JDFILE, 'utf8'))); } catch { return []; }
+}
+async function putJDead(r) {
+  if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:jojadead', r.date, JSON.stringify(r)]);
+  const d = Object.fromEntries((await getJDead()).map(x => [x.date, x])); d[r.date] = r;
+  fs.mkdirSync(path.dirname(JDFILE), { recursive: true }); fs.writeFileSync(JDFILE, JSON.stringify(d));
+}
+async function delJDead(date) {
+  if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:jojadead', date])) > 0;
+  const d = Object.fromEntries((await getJDead()).map(x => [x.date, x]));
+  if (!d[date]) return false;
+  delete d[date]; fs.writeFileSync(JDFILE, JSON.stringify(d)); return true;
+}
+app.get('/api/joja/dead', async (req, res) => {
+  try { res.json((await getJDead()).sort((a, b) => b.date.localeCompare(a.date))); }
+  catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
+});
+// Shu kunga yozuv boʻlsa — almashtiriladi (kuniga bitta son)
+app.put('/api/joja/dead/:date', auth, async (req, res) => {
+  const date = req.params.date, dead = Number((req.body || {}).dead);
+  if (!validDate(date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  if (!Number.isInteger(dead) || dead < 0 || dead > 1e6) return res.status(400).json({ error: 'Oʻlganlar soni notoʻgʻri' });
+  const r = { date, dead, ts: Date.now() };
+  try { await putJDead(r); res.json(r); } catch (err) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.delete('/api/joja/dead/:date', auth, async (req, res) => {
+  if (!validDate(req.params.date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  try { res.json({ ok: await delJDead(req.params.date) }); } catch (err) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
+});
+
 /* ---------- Sahifalar ---------- */
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/yigim', (req, res) => res.sendFile(path.join(__dirname, 'public', 'yigim.html')));
