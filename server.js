@@ -473,10 +473,10 @@ app.put('/api/stock/cfg', auth, async (req, res) => {
 // Yem ishchisi faqat oxirgi 7 kunni kiritadi/oʻchiradi; admin — istalgan kunni
 const yemDateOk = (req, date) => validDate(date) && (isAdmin(req) || (date <= shiftDate(tashkentToday(), 1) && date >= shiftDate(tashkentToday(), -7)));
 const OLD_MSG = 'Faqat oxirgi 7 kunni kiritish yoki oʻzgartirish mumkin';
-app.post('/api/stock/in', authY, async (req, res) => {
+// Omborga kelgan yemni faqat admin kiritadi
+app.post('/api/stock/in', auth, async (req, res) => {
   const b = req.body || {};
   if (!validDate(b.date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
-  if (!yemDateOk(req, b.date)) return res.status(400).json({ error: OLD_MSG });
   const kg = Number(b.kg);
   if (!(kg > 0) || kg > 1e6) return res.status(400).json({ error: 'Ogʻirlik (kg) notoʻgʻri' });
   try {
@@ -487,15 +487,9 @@ app.post('/api/stock/in', authY, async (req, res) => {
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
-app.delete('/api/stock/in/:id', authY, async (req, res) => {
+app.delete('/api/stock/in/:id', auth, async (req, res) => {
   if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
-  try {
-    if (!isAdmin(req)) {
-      const r = (await getStock()).recs.find(x => x.id === req.params.id);
-      if (r && !yemDateOk(req, r.date)) return res.status(400).json({ error: OLD_MSG });
-    }
-    res.json({ ok: await delStockIn(req.params.id) });
-  }
+  try { res.json({ ok: await delStockIn(req.params.id) }); }
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 

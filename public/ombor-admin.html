@@ -44,8 +44,8 @@ td.items{white-space:normal;min-width:220px;color:var(--mut);font-size:13px;text
 <section id="panel" hidden>
  <div class="stack">
  <div class="card">
-  <div class="ch"><h2>Yem chiqimi va kelgan yemni kiritish</h2></div>
-  <p class="note" style="margin:0 0 12px">Ishchilar <b>/yem</b> sahifasida oʻz paroli bilan kiritadi (parol — Vercel'dagi <code>YEM_PASS</code>). Ular faqat oxirgi 7 kunni kirita va oʻzgartira oladi; siz admin sifatida istalgan kunni.</p>
+  <div class="ch"><h2>Kunlik yem chiqimi</h2></div>
+  <p class="note" style="margin:0 0 12px">Ishchilar <b>/yem</b> sahifasida oʻz paroli bilan (Vercel'dagi <code>YEM_PASS</code>) faqat kunlik chiqimni kiritadi — oxirgi 7 kun ichida. Omborga kelgan yemni faqat siz shu sahifada kiritasiz.</p>
   <div class="actions" style="margin:0"><a class="btn" href="/yem">Chiqim kiritish</a><a class="btn ghost" href="/ombor">Ombor holatini koʻrish</a></div>
  </div>
 
@@ -74,6 +74,14 @@ td.items{white-space:normal;min-width:220px;color:var(--mut);font-size:13px;text
 
  <div class="card">
   <div class="ch"><h2>Omborga kelgan yem</h2><span class="meta" id="hmeta"></span></div>
+  <form id="sform" autocomplete="off" class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end;margin-bottom:14px">
+   <div><label for="sdate">Sana</label><input id="sdate" type="date" required></div>
+   <div><label for="sitem">Mahsulot</label><select id="sitem"></select></div>
+   <div><label for="skg">Ogʻirligi, kg</label><input id="skg" inputmode="decimal" placeholder="masalan: 12 100" required></div>
+   <div><label for="snote">Izoh</label><input id="snote" maxlength="200" placeholder="ixtiyoriy"></div>
+   <div><button style="width:100%;justify-content:center">Qoʻshish</button></div>
+  </form>
+  <p class="note neg" id="smsg" role="status" style="margin:-6px 0 10px"></p>
   <div class="scroll" style="max-height:480px"><table>
    <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th class="l">Izoh</th><th style="width:40px"></th></tr></thead>
    <tbody id="hrows"></tbody>
@@ -82,7 +90,7 @@ td.items{white-space:normal;min-width:220px;color:var(--mut);font-size:13px;text
 
  <form class="card" id="cfgform" autocomplete="off">
   <div class="ch"><h2>Mahsulotlar, narx va retsept</h2></div>
-  <p class="note" style="margin:0 0 12px">Narx — ombordagi yem qiymatini va kunlik chiqim summasini hisoblash uchun. Retsept (tovuqlar yemi) — ishchi sahifasida «jami kg»ni mahsulotlarga taqsimlash uchun yordamchi; ombordan esa faqat ishchilar kiritgan haqiqiy chiqim ayriladi. Joʻja uchun alohida mahsulot (masalan, <i>Tayyor yem</i>) kerak boʻlsa, pastdan qoʻshing.</p>
+  <p class="note" style="margin:0 0 12px">Narx — ombordagi yem qiymatini va kunlik chiqim summasini hisoblash uchun. Retsept faqat 1 kg yem tannarxini koʻrsatish uchun; ombordan esa ishchilar kiritgan haqiqiy chiqim ayriladi. Joʻja uchun alohida mahsulot (masalan, <i>Tayyor yem</i>) kerak boʻlsa, pastdan qoʻshing.</p>
   <div class="scroll"><table class="lay">
    <thead><tr><th class="l">Mahsulot</th><th>Narxi, soʻm/kg</th><th>Retseptda, kg</th><th>Ulushi</th></tr></thead>
    <tbody id="crows"></tbody>
@@ -175,11 +183,24 @@ $('orows').addEventListener('click',async e=>{
 
 /* ---------- Kelgan yem ---------- */
 function renderIns(){
+ const sel=$('sitem').value;
+ $('sitem').innerHTML=stockItems(ST.cfg).map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('');
+ if(sel)$('sitem').value=sel;
  const R=[...ST.recs].sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
  $('hmeta').textContent=R.length?R.length+' ta · '+fmt(R.reduce((a,r)=>a+r.kg,0))+' kg':'';
  $('hrows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td class="l wrap">${esc(r.note||'')}</td><td><button class="ico del" data-hd="${r.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
   :'<tr><td colspan="5" class="empty">Hali yozuv yoʻq</td></tr>';
 }
+numInput($('skg'));
+$('sform').onsubmit=async ev=>{
+ ev.preventDefault();$('smsg').textContent='';
+ const kg=num($('skg'));
+ if(!(kg>0)){$('smsg').textContent='Ogʻirlikni kiriting';$('skg').focus();return}
+ try{
+  const j=await api('/api/stock/in','POST',{date:$('sdate').value,item:$('sitem').value,kg,note:$('snote').value});
+  toast(nm(j.item)+': '+fq(j.kg)+' kg qoʻshildi');$('skg').value=$('snote').value='';$('skg').focus();load();
+ }catch(e){$('smsg').textContent=e.message}
+};
 $('hrows').addEventListener('click',async e=>{
  const b=e.target.closest('[data-hd]');if(!b)return;
  const r=ST.recs.find(x=>x.id===b.dataset.hd);
@@ -231,7 +252,7 @@ $('cfgform').onsubmit=async ev=>{
 /* ---------- Kirish ---------- */
 function show(){
  $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
- $('cntdate').value=today;$('cntdate').max=today;load();
+ $('cntdate').value=$('sdate').value=today;$('cntdate').max=today;load();
 }
 async function init(){
  let a=false;try{a=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}
