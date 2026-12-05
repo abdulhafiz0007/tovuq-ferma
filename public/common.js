@@ -193,8 +193,8 @@ async function getStock() {
   return r.json();
 }
 const GRP = { tovuq: 'Tovuqlar', joja: 'Joʻja' };
-// Avval retseptdagi mahsulotlar, keyin qolganlari
-const stockItems = cfg => [...cfg.items.filter(i => i.kg > 0), ...cfg.items.filter(i => !(i.kg > 0))];
+// Avval retseptdagi (tovuq yoki joʻja) mahsulotlar, keyin qolganlari
+const stockItems = cfg => { const r = i => i.kg > 0 || i.jkg > 0; return [...cfg.items.filter(r), ...cfg.items.filter(i => !r(i))]; };
 const outKg = o => Object.values(o.items).reduce((a, b) => a + b, 0);
 const outSum = (o, cfg) => Object.entries(o.items).reduce((a, [k, v]) => a + v * ((cfg.items.find(i => i.id === k) || {}).price || 0), 0);
 // Ombor qoldigʻi: oxirgi ombor sanogʻi (shu kuni kechqurun) + keyin kelgan − keyin chiqarilgan (ishchilar kiritgan kunlik chiqim).

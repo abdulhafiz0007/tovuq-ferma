@@ -381,13 +381,36 @@ const DEFAULT_STOCK = {
 const SFILE = path.join(path.dirname(FILE), 'stock.json');
 const readSF = () => { try { return JSON.parse(fs.readFileSync(SFILE, 'utf8')); } catch { return {}; } };
 const writeSF = d => { fs.mkdirSync(path.dirname(SFILE), { recursive: true }); fs.writeFileSync(SFILE, JSON.stringify(d)); };
+// Joʻja retsepti (1 qorishma, kg) — 2026-12-05 foydalanuvchi bergan. Sozlamaga faqat BIR MARTA qoʻshiladi
+// (Redis bayrogʻi ferma:stockcfg:jrcp), keyin admin /ombor/admin da oʻzgartiradi. [id, nom, kg, narx soʻm/kg]
+const JOJA_RCP = [
+  ['bugdoy', 'Bugʻdoy', 332.1, 4000], ['makka', 'Makka', 251, 3800], ['soya', 'Soya', 325.5, 11000],
+  ['semichka', 'Semichka shrot', 40, 3800], ['yog', 'Semichka yogʻ', 13, 18000], ['izviz', 'Izves', 20, 300],
+  ['monokalsiy', 'Monokalsiy', 10, 18000], ['joja_premiks', 'Joʻja premiks', 1, 120000], ['tuz', 'Tuz', 2, 1000],
+  ['metionin', 'Metionin', 0.5, 80000], ['lizin', 'Lizin', 1.5, 25000], ['xolin', 'Xolin', 0.3, 25000],
+  ['adsarben', 'Adsarben', 1, 35000], ['trabiotik', 'Trabiotik', 0.5, 120000]
+];
+function addJojaRcp(cfg) {
+  const items = cfg.items.map(i => ({ ...i }));
+  for (const [id, name, jkg, price] of JOJA_RCP) {
+    const it = items.find(i => i.id === id);
+    // Mavjud mahsulot narxi ham shu roʻyxatdagi narxga yangilanadi (foydalanuvchi soʻrovi, 2026-12-05)
+    if (it) { it.jkg = jkg; it.price = price; } else items.push({ id, name, kg: 0, jkg, price });
+  }
+  return { ...cfg, items };
+}
 async function getStock() {
   if (R_URL && R_TOKEN) {
-    const [c, h, k, o] = await pipeline([['GET', 'ferma:stockcfg'], ['HGETALL', 'ferma:stockin'], ['HGETALL', 'ferma:stockcount'], ['HGETALL', 'ferma:stockout']]);
+    const [c, h, k, o, j] = await pipeline([['GET', 'ferma:stockcfg'], ['HGETALL', 'ferma:stockin'], ['HGETALL', 'ferma:stockcount'], ['HGETALL', 'ferma:stockout'], ['GET', 'ferma:stockcfg:jrcp']]);
     const vals = a => { const o = []; for (let i = 1; i < (a || []).length; i += 2) o.push(JSON.parse(a[i])); return o; };
-    return { cfg: c ? JSON.parse(c) : DEFAULT_STOCK, recs: vals(h), counts: vals(k), outs: vals(o) };
+    let cfg = c ? JSON.parse(c) : DEFAULT_STOCK;
+    if (!j && (await redis(['SET', 'ferma:stockcfg:jrcp', '1', 'NX'])) === 'OK') {
+      cfg = addJojaRcp(cfg); await redis(['SET', 'ferma:stockcfg', JSON.stringify(cfg)]);
+    }
+    return { cfg, recs: vals(h), counts: vals(k), outs: vals(o) };
   }
   const d = readSF();
+  if (!d.jrcp) { d.cfg = addJojaRcp(d.cfg || DEFAULT_STOCK); d.jrcp = 1; writeSF(d); }
   return { cfg: d.cfg || DEFAULT_STOCK, recs: Object.values(d.recs || {}), counts: Object.values(d.counts || {}), outs: Object.values(d.outs || {}) };
 }
 // Kunlik yem chiqimi: kuniga har guruh (tovuq / joʻja) uchun bitta yozuv, kaliti "sana.guruh"
@@ -440,7 +463,8 @@ function cleanStockCfg(b) {
     if (!name) return 'Mahsulot nomi boʻsh';
     if (!kgOk(i.kg, 1e6)) return name + ': retseptdagi kg notoʻgʻri';
     if (!kgOk(i.price, 1e9)) return name + ': narx notoʻgʻri';
-    ids.add(i.id); items.push({ id: i.id, name, kg: i.kg, price: Math.round(i.price) });
+    if (i.jkg != null && !kgOk(i.jkg, 1e6)) return name + ': joʻja retseptidagi kg notoʻgʻri';
+    ids.add(i.id); items.push({ id: i.id, name, kg: i.kg, ...(i.jkg > 0 ? { jkg: i.jkg } : {}), price: Math.round(i.price) });
   }
   if (!items.some(i => i.kg > 0)) return 'Retsept boʻsh';
   if (!Array.isArray(b.daily) || !b.daily.length || b.daily.length > 100) return 'Kunlik sarf notoʻgʻri';

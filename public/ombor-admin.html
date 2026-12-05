@@ -90,11 +90,11 @@ td.items{white-space:normal;min-width:220px;color:var(--mut);font-size:13px;text
 
  <form class="card" id="cfgform" autocomplete="off">
   <div class="ch"><h2>Mahsulotlar, narx va retsept</h2></div>
-  <p class="note" style="margin:0 0 12px">Narx — ombordagi yem qiymatini va kunlik chiqim summasini hisoblash uchun. Retsept faqat 1 kg yem tannarxini koʻrsatish uchun; ombordan esa ishchilar kiritgan haqiqiy chiqim ayriladi. Joʻja uchun alohida mahsulot (masalan, <i>Tayyor yem</i>) kerak boʻlsa, pastdan qoʻshing.</p>
+  <p class="note" style="margin:0 0 12px">Narx — ombordagi yem qiymatini va kunlik chiqim summasini hisoblash uchun. Tovuq va joʻja retseptlari alohida — har birining 1 kg yem tannarxi pastda chiqadi; ombordan esa ishchilar kiritgan haqiqiy chiqim ayriladi. Joʻja uchun alohida mahsulot (masalan, <i>Tayyor yem</i>) kerak boʻlsa, pastdan qoʻshing.</p>
   <div class="scroll"><table class="lay">
-   <thead><tr><th class="l">Mahsulot</th><th>Narxi, soʻm/kg</th><th>Retseptda, kg</th><th>Ulushi</th></tr></thead>
+   <thead><tr><th class="l">Mahsulot</th><th>Narxi, soʻm/kg</th><th>Tovuq retsepti, kg</th><th>Ulushi</th><th>Joʻja retsepti, kg</th><th>Ulushi</th></tr></thead>
    <tbody id="crows"></tbody>
-   <tfoot><tr><td class="l">Jami</td><td id="ckgp"></td><td id="cbatch"></td><td>100%</td></tr></tfoot>
+   <tfoot><tr><td class="l">Jami</td><td></td><td id="cbatch"></td><td id="ckgp"></td><td id="jbatch"></td><td id="jkgp"></td></tr></tfoot>
   </table></div>
   <div class="form-grid" style="margin-top:14px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end">
    <div><label for="nname">Yangi mahsulot</label><input id="nname" maxlength="40" placeholder="masalan: Tayyor yem (joʻja)"></div>
@@ -215,12 +215,16 @@ function fillCfg(){
  $('crows').querySelectorAll('input').forEach(numInput);
  cfgTotals();
 }
-const row=i=>`<tr data-id="${i.id}"><td class="l">${esc(i.name)}${i.isNew?' <span class="meta">· yangi</span>':''}</td><td><input class="cp" inputmode="decimal" value="${fq(i.price)}" aria-label="${esc(i.name)} narxi"></td><td><input class="ck" inputmode="decimal" value="${i.kg?fq(i.kg):''}" placeholder="0" aria-label="${esc(i.name)} retseptda kg"></td><td class="cs"></td></tr>`;
-function cfgRows(){return [...$('crows').querySelectorAll('tr')].map(tr=>({tr,id:tr.dataset.id,kg:num(tr.querySelector('.ck')),price:num(tr.querySelector('.cp'))}))}
+const row=i=>`<tr data-id="${i.id}"><td class="l">${esc(i.name)}${i.isNew?' <span class="meta">· yangi</span>':''}</td><td><input class="cp" inputmode="decimal" value="${fq(i.price)}" aria-label="${esc(i.name)} narxi"></td><td><input class="ck" inputmode="decimal" value="${i.kg?fq(i.kg):''}" placeholder="0" aria-label="${esc(i.name)}: tovuq retseptida kg"></td><td class="cs"></td><td><input class="cj" inputmode="decimal" value="${i.jkg?fq(i.jkg):''}" placeholder="0" aria-label="${esc(i.name)}: joʻja retseptida kg"></td><td class="js"></td></tr>`;
+function cfgRows(){return [...$('crows').querySelectorAll('tr')].map(tr=>({tr,id:tr.dataset.id,kg:num(tr.querySelector('.ck')),jkg:num(tr.querySelector('.cj')),price:num(tr.querySelector('.cp'))}))}
 function cfgTotals(){
- const R=cfgRows(),b=R.reduce((a,r)=>a+(r.kg>0?r.kg:0),0),c=R.reduce((a,r)=>a+(r.kg>0&&r.price>0?r.kg*r.price:0),0);
- R.forEach(r=>r.tr.querySelector('.cs').textContent=b&&r.kg>0?(r.kg/b*100).toFixed(2)+'%':'');
- $('cbatch').textContent=fq(b);$('ckgp').textContent=b?'1 kg yem: '+fmt(c/b)+' soʻm':'';
+ const R=cfgRows();
+ // Har bir retsept: jami kg, ulushlar va 1 kg yem tannarxi
+ for(const [k,sc,tb,tp] of [['kg','.cs','cbatch','ckgp'],['jkg','.js','jbatch','jkgp']]){
+  const b=R.reduce((a,r)=>a+(r[k]>0?r[k]:0),0),c=R.reduce((a,r)=>a+(r[k]>0&&r.price>0?r[k]*r.price:0),0);
+  R.forEach(r=>r.tr.querySelector(sc).textContent=b&&r[k]>0?(r[k]/b*100).toFixed(2)+'%':'');
+  $(tb).textContent=b?fq(b):'';$(tp).textContent=b?'1 kg: '+fmt(c/b)+' soʻm':'';
+ }
 }
 $('crows').addEventListener('input',cfgTotals);
 numInput($('nprice'));
@@ -244,7 +248,7 @@ $('nadd').onclick=()=>{
 $('cfgform').onsubmit=async ev=>{
  ev.preventDefault();$('cmsg').textContent='';
  const C=ST.cfg,R=cfgRows();
- const items=[...C.items,...added].map(i=>{const r=R.find(x=>x.id===i.id);return {id:i.id,name:i.name,kg:r&&r.kg>0?r.kg:0,price:r&&r.price>0?r.price:0}});
+ const items=[...C.items,...added].map(i=>{const r=R.find(x=>x.id===i.id);return {id:i.id,name:i.name,kg:r&&r.kg>0?r.kg:0,jkg:r&&r.jkg>0?r.jkg:0,price:r&&r.price>0?r.price:0}});
  try{await api('/api/stock/cfg','PUT',{items,daily:C.daily,start:C.start,open:C.open||{}});toast('Saqlandi');load()}
  catch(e){$('cmsg').textContent=e.message}
 };
