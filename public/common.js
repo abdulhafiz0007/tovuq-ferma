@@ -220,7 +220,7 @@ function stockNow(st, today) {
     kg: items.reduce((a, i) => a + pos(i), 0), sum: items.reduce((a, i) => a + pos(i) * i.price, 0) };
 }
 function stockState(i) {
-  if (!i.perDay) return i.left < 0 ? ['bad', 'Manfiy'] : ['', 'chiqim yoʻq'];
+  if (!i.perDay) return i.left < 0 ? ['bad', 'Manfiy'] : ['', 'hali kiritilmagan'];
   if (i.left <= 0) return ['bad', 'Tugagan'];
   if (i.days < 3) return ['warn', 'Kam qoldi'];
   return ['ok', 'Yetarli'];
