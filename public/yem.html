@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Yem chiqimi</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+main{max-width:560px}
+.brand i{background:#3D5A6C}
+.login{margin-top:8vh}
+.fld{display:grid;grid-template-columns:minmax(0,1fr) 160px;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.fld label{margin:0;font-size:15px;color:var(--ink);font-weight:500}
+.fld label small{display:block;font-size:12px;color:var(--mut);font-weight:400}
+.fld input,.fld select{font-size:18px;font-weight:600;text-align:right;min-height:48px;min-width:0;width:100%;max-width:100%}
+.fld input[type=date]{-webkit-appearance:none;appearance:none;display:block;line-height:1.2;padding-top:12px;padding-bottom:12px}
+.fld input[type=date]::-webkit-date-and-time-value{text-align:right;margin:0}
+.fld>*{min-width:0}
+.fld.txt{grid-template-columns:1fr}
+.fld.txt input{text-align:left;font-size:16px;font-weight:500}
+.tabs{display:flex;width:100%;margin-bottom:14px}
+.tabs button{flex:1;justify-content:center;min-height:44px;font-size:15px}
+.seg.grp{display:flex;width:100%}
+.seg.grp button{flex:1;justify-content:center;min-height:44px;font-size:16px}
+.tot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 4px;padding:14px 16px;background:var(--gbg);border-radius:12px}
+.tot span{font-weight:600}
+.tot b{font-size:28px;font-weight:800;color:var(--g);font-variant-numeric:tabular-nums}
+.rcp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;background:var(--soft);border-radius:10px;padding:10px 12px;margin:12px 0 4px}
+.rcp label{margin-bottom:4px}
+.rcp input{font-size:17px;font-weight:600;text-align:right;min-height:46px}
+.rcp button{min-height:46px}
+.save{width:100%;justify-content:center;min-height:52px;font-size:17px;margin-top:14px}
+.msg{min-height:20px;text-align:center;margin-top:10px}
+.big-login input{font-size:18px;min-height:50px}
+.sec{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);font-weight:600;margin:14px 0 0}
+tr.pick{cursor:pointer}
+@media (max-width:400px){.fld{grid-template-columns:minmax(0,1fr) 130px}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="in">
+  <div class="brand"><i aria-hidden="true">▤</i><div>Yem ombori<small>Ishchi daftari</small></div></div>
+  <a class="btn ghost" id="toAdmin" href="/ombor/admin" hidden>Admin</a>
+  <button class="ghost" id="out" hidden>Chiqish</button>
+ </div>
+</header>
+<main>
+
+<section class="card login" id="login" hidden>
+ <h1>Kirish</h1>
+ <p class="note" style="margin:0 0 16px">Parolni yozing.</p>
+ <form id="lform" class="big-login">
+  <label for="p">Parol</label>
+  <input id="p" type="password" autocomplete="current-password" required>
+  <button class="save">Kirish</button>
+  <div class="msg neg" id="lerr" role="alert"></div>
+ </form>
+</section>
+
+<section id="panel" hidden>
+ <div class="seg tabs" role="group" aria-label="Boʻlim">
+  <button type="button" data-tab="out" aria-pressed="true">Yem chiqarish</button>
+  <button type="button" data-tab="in" aria-pressed="false">Omborga keldi</button>
+ </div>
+
+ <!-- ===== Yem chiqarish ===== -->
+ <div id="tab-out">
+  <form class="card" id="oform" autocomplete="off">
+   <div class="seg grp" role="group" aria-label="Kimga">
+    <button type="button" data-g="tovuq" aria-pressed="true">Tovuqlarga</button>
+    <button type="button" data-g="joja" aria-pressed="false">Joʻjaga</button>
+   </div>
+   <div class="fld"><label for="odate">Sana</label><input id="odate" type="date" required></div>
+   <div class="rcp" id="rcp">
+    <div><label for="rtot">Retsept boʻyicha taqsimlash — jami yem, kg</label><input id="rtot" inputmode="decimal" placeholder="masalan: 7 200"></div>
+    <button type="button" class="ghost" id="rgo">Taqsimlash</button>
+   </div>
+   <p class="sec">Qaysi mahsulotdan qancha chiqdi, kg</p>
+   <div id="orows"></div>
+   <div class="fld txt"><input id="onote" maxlength="200" placeholder="Izoh (ixtiyoriy)" aria-label="Izoh"></div>
+   <div class="tot"><span>Jami chiqdi</span><b id="otot">0 kg</b></div>
+   <button class="save" id="osave">Saqlash</button>
+   <button type="button" class="ghost save" id="odel" hidden style="margin-top:8px">Shu yozuvni oʻchirish</button>
+   <div class="msg note" id="omsg" role="status"></div>
+  </form>
+
+  <div class="card" style="margin-top:14px">
+   <div class="ch" style="margin-bottom:4px"><h2>Oxirgi kunlar</h2><span class="meta">bossangiz ochiladi</span></div>
+   <div class="scroll"><table>
+    <thead><tr><th class="l">Sana</th><th>Tovuqlarga</th><th>Joʻjaga</th></tr></thead>
+    <tbody id="ohist"></tbody>
+   </table></div>
+  </div>
+ </div>
+
+ <!-- ===== Omborga keldi ===== -->
+ <div id="tab-in" hidden>
+  <form class="card" id="iform" autocomplete="off">
+   <div class="fld"><label for="idate">Sana</label><input id="idate" type="date" required></div>
+   <div class="fld"><label for="iitem">Mahsulot</label><select id="iitem"></select></div>
+   <div class="fld"><label for="ikg">Ogʻirligi<small>kg</small></label><input id="ikg" inputmode="decimal" required></div>
+   <div class="fld txt"><input id="inote" maxlength="200" placeholder="Izoh: kimdan, mashina raqami… (ixtiyoriy)" aria-label="Izoh"></div>
+   <button class="save" id="isave">Qoʻshish</button>
+   <div class="msg note" id="imsg" role="status"></div>
+  </form>
+  <div class="card" style="margin-top:14px">
+   <div class="ch" style="margin-bottom:4px"><h2>Oxirgi kelganlar</h2></div>
+   <div class="scroll"><table>
+    <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>kg</th><th style="width:40px"></th></tr></thead>
+    <tbody id="ihist"></tbody>
+   </table></div>
+  </div>
+ </div>
+
+ <div class="card" style="margin-top:14px">
+  <div class="ch" style="margin-bottom:4px"><h2>Omborda qoldi</h2><span class="meta" id="smeta"></span></div>
+  <div class="scroll"><table>
+   <thead><tr><th class="l">Mahsulot</th><th>Qoldiq, kg</th><th>Yetadi</th></tr></thead>
+   <tbody id="srows"></tbody>
+  </table></div>
+ </div>
+</section>
+
+</main>
+<script src="/common.js"></script>
+<script>
+const today=iso(new Date()),minDay=addDays(today,-7);
+let ST=null,grp='tovuq',admin=false;
+const num=el=>{const v=parseFloat(el.value.replace(/\s/g,'').replace(',','.'));return Number.isFinite(v)?v:NaN};
+const setNum=(el,v)=>{el.value=Number.isFinite(v)&&v?fq(v):''};
+function numInput(el){
+ el.addEventListener('input',()=>{
+  const pos=el.selectionStart,before=el.value.slice(0,pos).replace(/[^\d.,]/g,'').length;
+  const [i,...d]=el.value.replace(/[^\d.,]/g,'').replace(/,/g,'.').split('.');
+  const v=(i||'').replace(/\B(?=(\d{3})+(?!\d))/g,' ')+(d.length?'.'+d.join(''):'');
+  el.value=v;
+  let c=0,p=0;while(p<v.length&&c<before){if(v[p]!==' ')c++;p++}
+  if(document.activeElement===el)el.setSelectionRange(p,p);
+ });
+}
+async function api(url,method,body){
+ const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+ if(r.status===401){location.reload();throw new Error('Kirish kerak')}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error||'Saqlab boʻlmadi ('+r.status+')');
+ return j;
+}
+const nm=id=>(ST.cfg.items.find(i=>i.id===id)||{}).name||id;
+const pressed=(sel,attr,v)=>document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',b.dataset[attr]===v));
+
+/* ---------- Boʻlimlar ---------- */
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+ pressed('[data-tab]','tab',b.dataset.tab);
+ $('tab-out').hidden=b.dataset.tab!=='out';$('tab-in').hidden=b.dataset.tab!=='in';
+});
+document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{grp=b.dataset.g;pressed('[data-g]','g',grp);fillOut()});
+
+/* ---------- Yem chiqarish ---------- */
+const cur=()=>ST.outs.find(o=>o.date===$('odate').value&&o.grp===grp);
+function fillOut(){
+ const o=cur(),S=stockNow(ST,today),left=id=>(S.items.find(i=>i.id===id)||{}).left;
+ // Retsept faqat tovuqlar yemi uchun
+ $('rcp').hidden=grp!=='tovuq'||!ST.cfg.items.some(i=>i.kg>0);
+ $('orows').innerHTML=stockItems(ST.cfg).map(i=>{const l=left(i.id);
+  return `<div class="fld"><label for="q_${i.id}">${esc(i.name)}<small>omborda: ${l!=null?fmt(l):'—'} kg</small></label><input id="q_${i.id}" data-id="${i.id}" class="oq" inputmode="decimal" placeholder="0"></div>`}).join('');
+ $('orows').querySelectorAll('input').forEach(el=>{numInput(el);el.addEventListener('input',oTot);if(o&&o.items[el.dataset.id])setNum(el,o.items[el.dataset.id])});
+ $('onote').value=o?o.note||'':'';$('rtot').value='';
+ $('osave').textContent=o?'Oʻzgartirib saqlash':'Saqlash';$('odel').hidden=!o;
+ $('omsg').textContent=o?(GRP[grp]+' uchun '+($('odate').value===today?'bugun':dayLabel($('odate').value))+' kiritilgan. Xato boʻlsa, toʻgʻrilab saqlang.'):'';
+ oTot();
+}
+function oTot(){
+ let t=0;$('orows').querySelectorAll('input').forEach(el=>{const v=num(el);if(v>0)t+=v});
+ $('otot').textContent=fq(t)+' kg';
+}
+$('rgo').onclick=()=>{
+ const t=num($('rtot')),I=ST.cfg.items.filter(i=>i.kg>0),b=I.reduce((a,i)=>a+i.kg,0);
+ if(!(t>0)){$('omsg').textContent='Jami yem miqdorini yozing';$('rtot').focus();return}
+ $('orows').querySelectorAll('input').forEach(el=>{const i=I.find(x=>x.id===el.dataset.id);el.value=i?fq(Math.round(t*i.kg/b*10)/10):''});
+ oTot();$('omsg').textContent='Retsept boʻyicha toʻldirildi — haqiqiy chiqqan miqdorga qarab toʻgʻrilang.';
+};
+$('odate').onchange=fillOut;
+$('oform').onsubmit=async ev=>{
+ ev.preventDefault();$('omsg').textContent='';
+ const items={};let bad=null;
+ $('orows').querySelectorAll('input').forEach(el=>{if(!el.value.trim())return;const v=num(el);if(!(v>=0))bad=el;else if(v>0)items[el.dataset.id]=v});
+ if(bad){$('omsg').textContent='Miqdor notoʻgʻri';bad.focus();return}
+ if(!Object.keys(items).length){$('omsg').textContent='Hech boʻlmasa bitta mahsulot miqdorini kiriting';return}
+ const d=$('odate').value;$('osave').disabled=true;
+ try{
+  const j=await api(`/api/stock/out/${d}/${grp}`,'PUT',{items,note:$('onote').value});
+  toast('Saqlandi ✓ '+GRP[grp]+': '+fq(outKg(j))+' kg');await load();
+ }catch(e){$('omsg').textContent=e.message==='Failed to fetch'?'Internet yoʻq. Qayta urinib koʻring.':e.message}
+ finally{$('osave').disabled=false}
+};
+$('odel').onclick=async()=>{
+ const d=$('odate').value;
+ if(!confirm(`${dayLabel(d)}: ${GRP[grp]} uchun yem chiqimi oʻchirilsinmi?`))return;
+ try{await api(`/api/stock/out/${d}/${grp}`,'DELETE');toast('Oʻchirildi');await load()}catch(e){$('omsg').textContent=e.message}
+};
+function histOut(){
+ const ds=[...new Set(ST.outs.map(o=>o.date))].sort().reverse().slice(0,10);
+ const k=(d,g)=>{const o=ST.outs.find(o=>o.date===d&&o.grp===g);return o?fmt(outKg(o)):'—'};
+ $('ohist').innerHTML=ds.length?ds.map(d=>`<tr class="pick" data-d="${d}"><td class="l">${d===today?'Bugun':dayLabel(d)}</td><td>${k(d,'tovuq')}</td><td>${k(d,'joja')}</td></tr>`).join('')
+  :'<tr><td colspan="3" class="empty">Hali kiritilmagan</td></tr>';
+}
+$('ohist').addEventListener('click',e=>{
+ const r=e.target.closest('[data-d]');if(!r)return;
+ if(!admin&&r.dataset.d<minDay){toast('Faqat oxirgi 7 kunni oʻzgartirish mumkin');return}
+ $('odate').value=r.dataset.d;fillOut();scrollTo({top:0,behavior:'smooth'});
+});
+
+/* ---------- Omborga keldi ---------- */
+$('iform').onsubmit=async ev=>{
+ ev.preventDefault();$('imsg').textContent='';
+ const kg=num($('ikg'));
+ if(!(kg>0)){$('imsg').textContent='Ogʻirlikni kiriting';$('ikg').focus();return}
+ $('isave').disabled=true;
+ try{
+  const j=await api('/api/stock/in','POST',{date:$('idate').value,item:$('iitem').value,kg,note:$('inote').value});
+  toast('Qoʻshildi ✓ '+nm(j.item)+': '+fq(j.kg)+' kg');$('ikg').value=$('inote').value='';await load();
+ }catch(e){$('imsg').textContent=e.message==='Failed to fetch'?'Internet yoʻq. Qayta urinib koʻring.':e.message}
+ finally{$('isave').disabled=false}
+};
+function histIn(){
+ const R=ST.recs.filter(r=>r.date>=addDays(today,-14)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+ $('ihist').innerHTML=R.length?R.map(r=>`<tr><td class="l">${r.date===today?'Bugun':dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}${r.note?`<br><small class="meta">${esc(r.note)}</small>`:''}</td><td>${fq(r.kg)}</td><td>${admin||r.date>=minDay?`<button class="ico del" data-del="${r.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button>`:''}</td></tr>`).join('')
+  :'<tr><td colspan="4" class="empty">Oxirgi 2 haftada yem kelmagan</td></tr>';
+}
+$('ihist').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-del]');if(!b)return;
+ const r=ST.recs.find(x=>x.id===b.dataset.del);
+ if(!confirm(`${dayLabel(r.date)}: ${nm(r.item)} — ${fq(r.kg)} kg\n\nShu yozuv oʻchirilsinmi?`))return;
+ try{await api('/api/stock/in/'+encodeURIComponent(r.id),'DELETE');toast('Oʻchirildi');await load()}catch(e){toast(e.message)}
+});
+
+/* ---------- Qoldiq ---------- */
+function stock(){
+ const S=stockNow(ST,today),I=S.items.filter(i=>i.open||i.came||i.used);
+ $('smeta').textContent=S.counted?dayLabel(S.from)+' sanogʻidan':'';
+ $('srows').innerHTML=I.length?I.map(i=>{const [c]=stockState(i);return `<tr><td class="l">${esc(i.name)}</td><td class="${i.left<0||c==='bad'?'neg':''}"><b>${fmt(i.left)}</b></td><td>${c==='warn'?'<span class="st warn">'+daysLeft(i)+'</span>':daysLeft(i)}</td></tr>`}).join('')
+  :'<tr><td colspan="3" class="empty">Maʼlumot yoʻq</td></tr>';
+}
+
+async function load(){
+ try{ST=await getStock();ST.outs=ST.outs||[];ST.counts=ST.counts||[]}catch(e){$('omsg').textContent=e.message;return}
+ const sel=$('iitem').value;
+ $('iitem').innerHTML=stockItems(ST.cfg).map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('');
+ if(sel)$('iitem').value=sel;
+ fillOut();histOut();histIn();stock();
+}
+function show(){
+ $('login').hidden=true;$('panel').hidden=false;$('out').hidden=admin;$('toAdmin').hidden=!admin;
+ numInput($('rtot'));numInput($('ikg'));
+ for(const id of ['odate','idate']){$(id).value=today;$(id).max=today;if(!admin)$(id).min=minDay}
+ const q=new URLSearchParams(location.search);
+ if(q.get('d')&&/^\d{4}-\d{2}-\d{2}$/.test(q.get('d')))$('odate').value=q.get('d');
+ if(q.get('g')==='joja'){grp='joja';pressed('[data-g]','g',grp)}
+ load();
+}
+async function init(){
+ let a={};try{a=await (await fetch('/api/yme',{cache:'no-store'})).json()}catch(e){}
+ admin=!!a.admin;
+ if(a.ok)show();else{$('login').hidden=false;$('p').focus()}
+}
+$('lform').onsubmit=async ev=>{
+ ev.preventDefault();$('lerr').textContent='';
+ const r=await fetch('/api/ylogin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('p').value})});
+ if(r.ok){$('p').value='';show()}else{$('lerr').textContent=(await r.json().catch(()=>({}))).error||'Xatolik'}
+};
+$('out').onclick=async()=>{await fetch('/api/ylogout',{method:'POST'});location.reload()};
+init();
+</script>
+</body>
+</html>

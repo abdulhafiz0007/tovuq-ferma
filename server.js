@@ -11,6 +11,8 @@ const USER = process.env.ADMIN_USER || 'admin';
 const PASS = process.env.ADMIN_PASS || 'admin123';
 // Tuxum yigʻuvchilar sahifasi (/yigim) uchun alohida parol — faqat tuxum yigʻimini kirita oladi
 const WPASS = process.env.WORKER_PASS || 'tuxum123';
+// Yem chiqaruvchilar sahifasi (/yem) paroli
+const YPASS = process.env.YEM_PASS || 'yem123';
 const SECRET = process.env.SESSION_SECRET ||
   crypto.createHash('sha256').update('ferma|' + USER + '|' + PASS).digest('hex');
 
@@ -145,6 +147,8 @@ const readToken = t => {
 // Admin tokenida role boʻlmaydi; ishchi tokeni (role: 'w') admin sifatida qabul qilinmaydi
 const okToken = t => { const j = readToken(t); return !!j && !j.role; };
 const okWorker = t => { const j = readToken(t); return !!j && j.role === 'w'; };
+const okYem = t => { const j = readToken(t); return !!j && j.role === 'y'; };
+const isAdmin = req => okToken(getCookie(req, 'fa'));
 const getCookie = (req, n) => {
   const c = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(n + '='));
   return c ? c.slice(n.length + 1) : '';
@@ -152,6 +156,7 @@ const getCookie = (req, n) => {
 const setCookie = (req, res, val, maxAge, name = 'fa') =>
   res.setHeader('Set-Cookie', `${name}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}` + (req.secure ? '; Secure' : ''));
 const auth = (req, res, next) => okToken(getCookie(req, 'fa')) ? next() : res.status(401).json({ error: 'Kirish kerak' });
+const authY = (req, res, next) => okYem(getCookie(req, 'fy')) || okToken(getCookie(req, 'fa')) ? next() : res.status(401).json({ error: 'Kirish kerak' });
 const authW = (req, res, next) => okWorker(getCookie(req, 'fw')) || okToken(getCookie(req, 'fa')) ? next() : res.status(401).json({ error: 'Kirish kerak' });
 
 /* ---------- Login urinishlarini cheklash ---------- */
@@ -190,6 +195,20 @@ app.post('/api/wlogin', (req, res) => {
 });
 app.post('/api/wlogout', (req, res) => { setCookie(req, res, '', 0, 'fw'); res.json({ ok: true }); });
 app.get('/api/wme', (req, res) => res.json({ ok: okWorker(getCookie(req, 'fw')) || okToken(getCookie(req, 'fa')) }));
+// Yem chiqaruvchilar: faqat parol, sessiya 60 kun
+app.post('/api/ylogin', (req, res) => {
+  if (blocked(req.ip)) return res.status(429).json({ error: 'Koʻp urinish. 10 daqiqadan keyin qayta urinib koʻring.' });
+  if (same((req.body || {}).password || '', YPASS)) {
+    tries.delete(req.ip);
+    setCookie(req, res, makeToken('y', 60), 60 * 86400, 'fy');
+    return res.json({ ok: true });
+  }
+  const t = tries.get(req.ip) || { n: 0, t: 0 };
+  tries.set(req.ip, { n: t.n + 1, t: Date.now() });
+  res.status(401).json({ error: 'Parol notoʻgʻri' });
+});
+app.post('/api/ylogout', (req, res) => { setCookie(req, res, '', 0, 'fy'); res.json({ ok: true }); });
+app.get('/api/yme', (req, res) => res.json({ ok: okYem(getCookie(req, 'fy')) || isAdmin(req), admin: isAdmin(req) }));
 app.get('/api/me', (req, res) => res.json({ admin: okToken(getCookie(req, 'fa')) }));
 
 app.get('/api/entries', async (req, res) => {
@@ -364,12 +383,26 @@ const readSF = () => { try { return JSON.parse(fs.readFileSync(SFILE, 'utf8')); 
 const writeSF = d => { fs.mkdirSync(path.dirname(SFILE), { recursive: true }); fs.writeFileSync(SFILE, JSON.stringify(d)); };
 async function getStock() {
   if (R_URL && R_TOKEN) {
-    const [c, h, k] = await pipeline([['GET', 'ferma:stockcfg'], ['HGETALL', 'ferma:stockin'], ['HGETALL', 'ferma:stockcount']]);
+    const [c, h, k, o] = await pipeline([['GET', 'ferma:stockcfg'], ['HGETALL', 'ferma:stockin'], ['HGETALL', 'ferma:stockcount'], ['HGETALL', 'ferma:stockout']]);
     const vals = a => { const o = []; for (let i = 1; i < (a || []).length; i += 2) o.push(JSON.parse(a[i])); return o; };
-    return { cfg: c ? JSON.parse(c) : DEFAULT_STOCK, recs: vals(h), counts: vals(k) };
+    return { cfg: c ? JSON.parse(c) : DEFAULT_STOCK, recs: vals(h), counts: vals(k), outs: vals(o) };
   }
   const d = readSF();
-  return { cfg: d.cfg || DEFAULT_STOCK, recs: Object.values(d.recs || {}), counts: Object.values(d.counts || {}) };
+  return { cfg: d.cfg || DEFAULT_STOCK, recs: Object.values(d.recs || {}), counts: Object.values(d.counts || {}), outs: Object.values(d.outs || {}) };
+}
+// Kunlik yem chiqimi: kuniga har guruh (tovuq / joʻja) uchun bitta yozuv, kaliti "sana.guruh"
+const OUT_GRPS = ['tovuq', 'joja'];
+async function putStockOut(r) {
+  const k = r.date + '.' + r.grp;
+  if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:stockout', k, JSON.stringify(r)]);
+  const d = readSF(); (d.outs = d.outs || {})[k] = r; writeSF(d);
+}
+async function delStockOut(date, grp) {
+  const k = date + '.' + grp;
+  if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:stockout', k])) > 0;
+  const d = readSF();
+  if (!d.outs || !d.outs[k]) return false;
+  delete d.outs[k]; writeSF(d); return true;
 }
 // Ombor sanogʻi: shu kuni kechqurun omborda qolgan (sanab chiqilgan) miqdor, mahsulotlar boʻyicha kg
 async function putStockCount(r) {
@@ -437,9 +470,13 @@ app.put('/api/stock/cfg', auth, async (req, res) => {
   catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
 // Omborga kelgan xomashyo: {date, item, kg, note?}
-app.post('/api/stock/in', auth, async (req, res) => {
+// Yem ishchisi faqat oxirgi 7 kunni kiritadi/oʻchiradi; admin — istalgan kunni
+const yemDateOk = (req, date) => validDate(date) && (isAdmin(req) || (date <= shiftDate(tashkentToday(), 1) && date >= shiftDate(tashkentToday(), -7)));
+const OLD_MSG = 'Faqat oxirgi 7 kunni kiritish yoki oʻzgartirish mumkin';
+app.post('/api/stock/in', authY, async (req, res) => {
   const b = req.body || {};
   if (!validDate(b.date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  if (!yemDateOk(req, b.date)) return res.status(400).json({ error: OLD_MSG });
   const kg = Number(b.kg);
   if (!(kg > 0) || kg > 1e6) return res.status(400).json({ error: 'Ogʻirlik (kg) notoʻgʻri' });
   try {
@@ -450,9 +487,15 @@ app.post('/api/stock/in', auth, async (req, res) => {
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
-app.delete('/api/stock/in/:id', auth, async (req, res) => {
+app.delete('/api/stock/in/:id', authY, async (req, res) => {
   if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
-  try { res.json({ ok: await delStockIn(req.params.id) }); }
+  try {
+    if (!isAdmin(req)) {
+      const r = (await getStock()).recs.find(x => x.id === req.params.id);
+      if (r && !yemDateOk(req, r.date)) return res.status(400).json({ error: OLD_MSG });
+    }
+    res.json({ ok: await delStockIn(req.params.id) });
+  }
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
@@ -477,6 +520,34 @@ app.put('/api/stock/count/:date', auth, async (req, res) => {
 app.delete('/api/stock/count/:date', auth, async (req, res) => {
   if (!validDate(req.params.date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
   try { res.json({ ok: await delStockCount(req.params.date) }); }
+  catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
+});
+
+// Kunlik chiqim: {items: {id: kg}, note?} — shu kun shu guruhga chiqarilgan yem (almashtiriladi)
+app.put('/api/stock/out/:date/:grp', authY, async (req, res) => {
+  const { date, grp } = req.params, b = req.body || {};
+  if (!validDate(date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  if (!yemDateOk(req, date)) return res.status(400).json({ error: OLD_MSG });
+  if (!OUT_GRPS.includes(grp)) return res.status(400).json({ error: 'Guruh notoʻgʻri' });
+  try {
+    const { cfg } = await getStock(), items = {};
+    for (const [k, v] of Object.entries(b.items || {})) {
+      if (!cfg.items.some(i => i.id === k)) return res.status(400).json({ error: 'Mahsulot notoʻgʻri' });
+      if (v === null || v === '' || v === 0) continue;
+      if (!kgOk(v, 1e6)) return res.status(400).json({ error: 'Miqdor notoʻgʻri' });
+      items[k] = Math.round(v * 100) / 100;
+    }
+    if (!Object.keys(items).length) return res.status(400).json({ error: 'Hech boʻlmasa bitta mahsulot miqdorini kiriting' });
+    const r = { date, grp, items, note: String(b.note || '').trim().slice(0, 200), by: isAdmin(req) ? 'admin' : 'ishchi', ts: Date.now() };
+    await putStockOut(r);
+    res.json(r);
+  } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.delete('/api/stock/out/:date/:grp', authY, async (req, res) => {
+  const { date, grp } = req.params;
+  if (!validDate(date) || !OUT_GRPS.includes(grp)) return res.status(400).json({ error: 'Sana yoki guruh notoʻgʻri' });
+  if (!yemDateOk(req, date)) return res.status(400).json({ error: OLD_MSG });
+  try { res.json({ ok: await delStockOut(date, grp) }); }
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
@@ -707,6 +778,9 @@ app.get('/otxona', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ot
 app.get('/otxona/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'otxona-admin.html')));
 app.get('/joja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'joja.html')));
 app.get('/joja/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'joja-admin.html')));
+app.get('/ombor', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ombor.html')));
+app.get('/ombor/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ombor-admin.html')));
+app.get('/yem', (req, res) => res.sendFile(path.join(__dirname, 'public', 'yem.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 module.exports = app;

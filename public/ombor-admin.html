@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Ombor boshqaruvi</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+.brand i{background:#3D5A6C}
+.login{max-width:380px;margin:8vh auto 0}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.lay input{min-height:36px;padding:6px 8px;text-align:right;max-width:150px;margin-left:auto;display:block}
+.lay input.nm{text-align:left;max-width:200px;margin:0}
+.lay td{padding-top:5px;padding-bottom:5px}
+tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
+td.items{white-space:normal;min-width:220px;color:var(--mut);font-size:13px;text-align:left}
+.stack{display:grid;gap:14px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="in">
+  <div class="brand"><i aria-hidden="true">▤</i><div>Yem ombori<small>Boshqaruv</small></div></div>
+  <a class="btn ghost" href="/ombor">Ombor</a>
+  <a class="btn ghost" href="/admin">Admin panel</a>
+  <button class="ghost" id="out" hidden>Chiqish</button>
+ </div>
+</header>
+<main>
+
+<section class="card login" id="login" hidden>
+ <h1>Kirish</h1>
+ <p class="note" style="margin:0 0 16px">Admin login va parolini yozing.</p>
+ <form id="lform" class="f" style="grid-template-columns:1fr">
+  <div><label for="u">Login</label><input id="u" autocomplete="username" required></div>
+  <div><label for="p">Parol</label><input id="p" type="password" autocomplete="current-password" required></div>
+  <div class="actions" style="margin:0"><button>Kirish</button><span class="note neg" id="lerr" style="margin:0" role="alert"></span></div>
+ </form>
+</section>
+
+<section id="panel" hidden>
+ <div class="stack">
+ <div class="card">
+  <div class="ch"><h2>Yem chiqimi va kelgan yemni kiritish</h2></div>
+  <p class="note" style="margin:0 0 12px">Ishchilar <b>/yem</b> sahifasida oʻz paroli bilan kiritadi (parol — Vercel'dagi <code>YEM_PASS</code>). Ular faqat oxirgi 7 kunni kirita va oʻzgartira oladi; siz admin sifatida istalgan kunni.</p>
+  <div class="actions" style="margin:0"><a class="btn" href="/yem">Chiqim kiritish</a><a class="btn ghost" href="/ombor">Ombor holatini koʻrish</a></div>
+ </div>
+
+ <form class="card" id="cntform" autocomplete="off">
+  <div class="ch"><h2>Ombor sanogʻi</h2><span class="meta" id="cntmeta"></span></div>
+  <p class="note" style="margin:0 0 12px"><b>Hisob oxirgi sanoqdan boshlanadi:</b> qoldiq = sanoq + keyin kelgan − keyin chiqarilgan. Sanoq — shu kuni <b>kechqurun</b>, kunlik chiqimdan keyin omborda qolgan miqdor. Ertalab, chiqimdan oldin sanasangiz — <b>kechagi sana</b> bilan kiriting. Sanalmagan mahsulotni boʻsh qoldiring. Vaqti-vaqti bilan (masalan, oy oxirida) qayta sanab tursangiz, xatolar toʻplanib qolmaydi.</p>
+  <div class="form-grid" style="grid-template-columns:minmax(0,240px)"><div><label for="cntdate">Sana</label><input id="cntdate" type="date" required></div></div>
+  <div class="scroll" style="margin-top:10px"><table class="lay">
+   <thead><tr><th class="l">Mahsulot</th><th>Omborda qoldi, kg</th><th>Hisob boʻyicha</th><th id="cntprevh">Oldingi sanoq</th></tr></thead>
+   <tbody id="cntrows"></tbody>
+  </table></div>
+  <div class="actions"><button>Saqlash</button><button type="button" class="ghost" id="cntdel" hidden>Shu sanoqni oʻchirish</button><span class="note" id="cntmsg" style="margin:0" role="status"></span></div>
+  <div class="scroll" style="margin-top:14px;max-height:260px"><table>
+   <thead><tr><th class="l">Kiritilgan sanoqlar</th><th>Mahsulot</th><th>Jami, kg</th></tr></thead>
+   <tbody id="cntlist"></tbody>
+  </table></div>
+ </form>
+
+ <div class="card">
+  <div class="ch"><h2>Kunlik chiqim yozuvlari</h2><span class="meta" id="ometa"></span></div>
+  <div class="scroll" style="max-height:480px"><table>
+   <thead><tr><th class="l">Sana</th><th class="l">Kimga</th><th>Jami, kg</th><th class="l">Mahsulotlar</th><th class="l">Kiritdi</th><th style="width:80px"></th></tr></thead>
+   <tbody id="orows"></tbody>
+  </table></div>
+ </div>
+
+ <div class="card">
+  <div class="ch"><h2>Omborga kelgan yem</h2><span class="meta" id="hmeta"></span></div>
+  <div class="scroll" style="max-height:480px"><table>
+   <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th class="l">Izoh</th><th style="width:40px"></th></tr></thead>
+   <tbody id="hrows"></tbody>
+  </table></div>
+ </div>
+
+ <form class="card" id="cfgform" autocomplete="off">
+  <div class="ch"><h2>Mahsulotlar, narx va retsept</h2></div>
+  <p class="note" style="margin:0 0 12px">Narx — ombordagi yem qiymatini va kunlik chiqim summasini hisoblash uchun. Retsept (tovuqlar yemi) — ishchi sahifasida «jami kg»ni mahsulotlarga taqsimlash uchun yordamchi; ombordan esa faqat ishchilar kiritgan haqiqiy chiqim ayriladi. Joʻja uchun alohida mahsulot (masalan, <i>Tayyor yem</i>) kerak boʻlsa, pastdan qoʻshing.</p>
+  <div class="scroll"><table class="lay">
+   <thead><tr><th class="l">Mahsulot</th><th>Narxi, soʻm/kg</th><th>Retseptda, kg</th><th>Ulushi</th></tr></thead>
+   <tbody id="crows"></tbody>
+   <tfoot><tr><td class="l">Jami</td><td id="ckgp"></td><td id="cbatch"></td><td>100%</td></tr></tfoot>
+  </table></div>
+  <div class="form-grid" style="margin-top:14px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end">
+   <div><label for="nname">Yangi mahsulot</label><input id="nname" maxlength="40" placeholder="masalan: Tayyor yem (joʻja)"></div>
+   <div><label for="nprice">Narxi, soʻm/kg</label><input id="nprice" inputmode="decimal" placeholder="0"></div>
+   <button type="button" class="ghost" id="nadd">Qoʻshish</button>
+  </div>
+  <div class="actions"><button>Saqlash</button><span class="note" id="cmsg" style="margin:0" role="status"></span></div>
+ </form>
+ </div>
+</section>
+</main>
+
+<script src="/common.js"></script>
+<script>
+const today=iso(new Date());
+let ST=null,added=[];
+const num=el=>{const v=parseFloat(el.value.replace(/\s/g,'').replace(',','.'));return Number.isFinite(v)?v:NaN};
+function numInput(el){
+ el.addEventListener('input',()=>{
+  const pos=el.selectionStart,before=el.value.slice(0,pos).replace(/[^\d.,]/g,'').length;
+  const [i,...d]=el.value.replace(/[^\d.,]/g,'').replace(/,/g,'.').split('.');
+  const v=(i||'').replace(/\B(?=(\d{3})+(?!\d))/g,' ')+(d.length?'.'+d.join(''):'');
+  el.value=v;
+  let c=0,p=0;while(p<v.length&&c<before){if(v[p]!==' ')c++;p++}
+  if(document.activeElement===el)el.setSelectionRange(p,p);
+ });
+}
+async function api(url,method,body){
+ const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+ if(r.status===401){location.reload();throw new Error('Kirish kerak')}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error||'Server javob bermadi ('+r.status+')');
+ return j;
+}
+const nm=id=>(ST.cfg.items.find(i=>i.id===id)||{}).name||id;
+async function load(){
+ try{ST=await getStock();ST.outs=ST.outs||[];ST.counts=ST.counts||[]}
+ catch(e){$('cntmsg').textContent=e.message;return}
+ fillCount();renderOuts();renderIns();fillCfg();
+}
+
+/* ---------- Ombor sanogʻi ---------- */
+function fillCount(){
+ const d=$('cntdate').value,C=ST.counts,cur=C.find(c=>c.date===d);
+ const prev=C.filter(c=>c.date<d).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ // Hisob boʻyicha shu kun kechqurun qolishi kerak boʻlgan miqdor (oldingi sanoqlar asosida)
+ const S=stockNow({...ST,counts:C.filter(c=>c.date<d)},d);
+ $('cntprevh').textContent=prev?'Oldingi sanoq ('+dayLabel(prev.date)+')':'Oldingi sanoq';
+ $('cntrows').innerHTML=stockItems(ST.cfg).map(i=>{const s=S.items.find(x=>x.id===i.id);
+  return `<tr data-id="${i.id}"><td class="l">${esc(i.name)}</td><td><input class="cq" inputmode="decimal" placeholder="—" value="${cur&&cur.items[i.id]!=null?fq(cur.items[i.id]):''}" aria-label="${esc(i.name)}: omborda qoldi, kg"></td><td class="meta">${s&&(s.open||s.came||s.used)?fmt(s.left)+' kg':'—'}</td><td class="meta">${prev&&prev.items[i.id]!=null?fq(prev.items[i.id])+' kg':'—'}</td></tr>`}).join('');
+ $('cntrows').querySelectorAll('input').forEach(numInput);
+ $('cntdel').hidden=!cur;
+ const L=[...C].sort((a,b)=>b.date.localeCompare(a.date));
+ $('cntmeta').textContent=L.length?L.length+' ta sanoq':'';
+ $('cntlist').innerHTML=L.length?L.map(c=>{const v=Object.values(c.items);return `<tr data-cd="${c.date}" style="cursor:pointer" title="Ochish"><td class="l">${dayLabel(c.date)}${c.date===d?' <span class="meta">· ochiq</span>':''}</td><td>${v.length} ta</td><td>${fq(v.reduce((a,b)=>a+b,0))}</td></tr>`}).join('')
+  :'<tr><td colspan="3" class="empty">Hali sanoq kiritilmagan</td></tr>';
+}
+$('cntdate').addEventListener('change',fillCount);
+$('cntlist').addEventListener('click',e=>{const r=e.target.closest('[data-cd]');if(r){$('cntdate').value=r.dataset.cd;fillCount();$('cntform').scrollIntoView({behavior:'smooth'})}});
+$('cntform').onsubmit=async ev=>{
+ ev.preventDefault();$('cntmsg').textContent='';
+ const items={};
+ for(const tr of $('cntrows').querySelectorAll('tr')){const v=num(tr.querySelector('.cq'));if(Number.isFinite(v)&&v>=0)items[tr.dataset.id]=v}
+ if(!Object.keys(items).length){$('cntmsg').textContent='Hech boʻlmasa bitta mahsulot qoldigʻini kiriting';return}
+ try{await api('/api/stock/count/'+$('cntdate').value,'PUT',{items});toast(dayLabel($('cntdate').value)+' sanogʻi saqlandi');load()}
+ catch(e){$('cntmsg').textContent=e.message}
+};
+$('cntdel').onclick=async()=>{
+ const d=$('cntdate').value;
+ if(!confirm(dayLabel(d)+' dagi ombor sanogʻi oʻchirilsinmi?'))return;
+ try{await api('/api/stock/count/'+d,'DELETE');toast('Oʻchirildi');load()}catch(e){$('cntmsg').textContent=e.message}
+};
+
+/* ---------- Chiqim yozuvlari ---------- */
+function renderOuts(){
+ const O=[...ST.outs].sort((a,b)=>b.date.localeCompare(a.date)||a.grp.localeCompare(b.grp)).slice(0,120);
+ $('ometa').textContent=ST.outs.length?ST.outs.length+' ta yozuv':'';
+ $('orows').innerHTML=O.length?O.map(o=>`<tr><td class="l">${dayLabel(o.date)}</td><td class="l">${GRP[o.grp]}</td><td><b>${fq(outKg(o))}</b></td><td class="items">${Object.entries(o.items).map(([k,v])=>esc(nm(k))+' '+fq(v)).join(' · ')}${o.note?'<br>'+esc(o.note):''}</td><td class="l meta">${o.by==='admin'?'admin':'ishchi'}, ${hm(o.ts)}</td><td><a class="btn ghost ico" href="/yem?d=${o.date}&g=${o.grp}" title="Oʻzgartirish" aria-label="Oʻzgartirish">✎</a><button class="ico del" data-od="${o.date}" data-og="${o.grp}" title="Oʻchirish" aria-label="Oʻchirish">✕</button></td></tr>`).join('')
+  :'<tr><td colspan="6" class="empty">Hali chiqim kiritilmagan</td></tr>';
+}
+$('orows').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-od]');if(!b)return;
+ if(!confirm(`${dayLabel(b.dataset.od)}: ${GRP[b.dataset.og]} uchun yem chiqimi oʻchirilsinmi?`))return;
+ try{await api(`/api/stock/out/${b.dataset.od}/${b.dataset.og}`,'DELETE');toast('Oʻchirildi');load()}catch(e){toast(e.message)}
+});
+
+/* ---------- Kelgan yem ---------- */
+function renderIns(){
+ const R=[...ST.recs].sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+ $('hmeta').textContent=R.length?R.length+' ta · '+fmt(R.reduce((a,r)=>a+r.kg,0))+' kg':'';
+ $('hrows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td class="l wrap">${esc(r.note||'')}</td><td><button class="ico del" data-hd="${r.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
+  :'<tr><td colspan="5" class="empty">Hali yozuv yoʻq</td></tr>';
+}
+$('hrows').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-hd]');if(!b)return;
+ const r=ST.recs.find(x=>x.id===b.dataset.hd);
+ if(!confirm(`${dayLabel(r.date)}: ${nm(r.item)} — ${fq(r.kg)} kg\n\nShu yozuv oʻchirilsinmi?`))return;
+ try{await api('/api/stock/in/'+encodeURIComponent(r.id),'DELETE');toast('Oʻchirildi');load()}catch(e){toast(e.message)}
+});
+
+/* ---------- Mahsulotlar ---------- */
+function fillCfg(){
+ added=[];
+ $('crows').innerHTML=stockItems(ST.cfg).map(row).join('');
+ $('crows').querySelectorAll('input').forEach(numInput);
+ cfgTotals();
+}
+const row=i=>`<tr data-id="${i.id}"><td class="l">${esc(i.name)}${i.isNew?' <span class="meta">· yangi</span>':''}</td><td><input class="cp" inputmode="decimal" value="${fq(i.price)}" aria-label="${esc(i.name)} narxi"></td><td><input class="ck" inputmode="decimal" value="${i.kg?fq(i.kg):''}" placeholder="0" aria-label="${esc(i.name)} retseptda kg"></td><td class="cs"></td></tr>`;
+function cfgRows(){return [...$('crows').querySelectorAll('tr')].map(tr=>({tr,id:tr.dataset.id,kg:num(tr.querySelector('.ck')),price:num(tr.querySelector('.cp'))}))}
+function cfgTotals(){
+ const R=cfgRows(),b=R.reduce((a,r)=>a+(r.kg>0?r.kg:0),0),c=R.reduce((a,r)=>a+(r.kg>0&&r.price>0?r.kg*r.price:0),0);
+ R.forEach(r=>r.tr.querySelector('.cs').textContent=b&&r.kg>0?(r.kg/b*100).toFixed(2)+'%':'');
+ $('cbatch').textContent=fq(b);$('ckgp').textContent=b?'1 kg yem: '+fmt(c/b)+' soʻm':'';
+}
+$('crows').addEventListener('input',cfgTotals);
+numInput($('nprice'));
+// Lotin harflaridan ID: "Tayyor yem (joʻja)" → "tayyor_yem_joja"
+function makeId(name){
+ let b=name.toLowerCase().replace(/[ʻʼ'`‘’]/g,'').replace(/[^a-z]+/g,'_').replace(/^_+|_+$/g,'').slice(0,16)||'mahsulot';
+ const ids=new Set([...ST.cfg.items,...added].map(i=>i.id));let id=b,n=0;
+ while(ids.has(id))id=b+'_'+'abcdefghijklmnopqrstuvwxyz'[n++];
+ return id;
+}
+$('nadd').onclick=()=>{
+ const name=$('nname').value.trim(),price=num($('nprice'));
+ if(!name){$('cmsg').textContent='Mahsulot nomini yozing';$('nname').focus();return}
+ if([...ST.cfg.items,...added].some(i=>i.name.toLowerCase()===name.toLowerCase())){$('cmsg').textContent='Bunday mahsulot bor';return}
+ const it={id:makeId(name),name,price:price>0?price:0,kg:0,isNew:true};added.push(it);
+ $('crows').insertAdjacentHTML('beforeend',row(it));
+ $('crows').lastElementChild.querySelectorAll('input').forEach(numInput);
+ $('nname').value=$('nprice').value='';cfgTotals();
+ $('cmsg').textContent='«'+name+'» qoʻshildi — «Saqlash»ni bosing.';
+};
+$('cfgform').onsubmit=async ev=>{
+ ev.preventDefault();$('cmsg').textContent='';
+ const C=ST.cfg,R=cfgRows();
+ const items=[...C.items,...added].map(i=>{const r=R.find(x=>x.id===i.id);return {id:i.id,name:i.name,kg:r&&r.kg>0?r.kg:0,price:r&&r.price>0?r.price:0}});
+ try{await api('/api/stock/cfg','PUT',{items,daily:C.daily,start:C.start,open:C.open||{}});toast('Saqlandi');load()}
+ catch(e){$('cmsg').textContent=e.message}
+};
+
+/* ---------- Kirish ---------- */
+function show(){
+ $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
+ $('cntdate').value=today;$('cntdate').max=today;load();
+}
+async function init(){
+ let a=false;try{a=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}
+ if(a)show();else{$('login').hidden=false;$('u').focus()}
+}
+$('lform').onsubmit=async ev=>{
+ ev.preventDefault();$('lerr').textContent='';
+ const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('u').value.trim(),password:$('p').value})});
+ if(r.ok){$('p').value='';show()}else{$('lerr').textContent=(await r.json().catch(()=>({}))).error||'Xatolik'}
+};
+$('out').onclick=async()=>{await fetch('/api/logout',{method:'POST'});location.reload()};
+init();
+</script>
+</body>
+</html>

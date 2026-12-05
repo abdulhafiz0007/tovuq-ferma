@@ -6,6 +6,9 @@
     { "source": "/otxona/admin", "destination": "/otxona-admin.html" },
     { "source": "/joja", "destination": "/joja.html" },
     { "source": "/joja/admin", "destination": "/joja-admin.html" },
+    { "source": "/ombor", "destination": "/ombor.html" },
+    { "source": "/ombor/admin", "destination": "/ombor-admin.html" },
+    { "source": "/yem", "destination": "/yem.html" },
     { "source": "/api/(.*)", "destination": "/api" }
   ]
 }
