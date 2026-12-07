@@ -46,15 +46,16 @@ tr.sel td{background:var(--gbg)}
  </div>
 </section>
 
-<div class="grid g32">
- <section class="card">
+<section class="card" style="margin-bottom:14px">
   <div class="ch"><h2>Ombor qoldigʻi</h2><span class="meta" id="sMeta"></span></div>
   <div class="scroll"><table>
-   <thead><tr><th class="l">Mahsulot</th><th>Qoldiq, kg</th><th class="dsk">Kelgan</th><th class="dsk">Chiqarilgan</th><th>Kuniga</th><th>Yetadi</th><th class="l">Holat</th></tr></thead>
-   <tbody id="sRows"><tr><td colspan="7" class="empty">Yuklanmoqda…</td></tr></tbody>
+   <thead><tr><th class="l">Mahsulot</th><th>Qoldiq, kg</th><th class="dsk">Kelgan</th><th>Tovuqlarga</th><th>Joʻjaga</th><th>Kuniga</th><th>Yetadi</th><th class="l">Holat</th></tr></thead>
+   <tbody id="sRows"><tr><td colspan="8" class="empty">Yuklanmoqda…</td></tr></tbody>
   </table></div>
   <p class="note" id="sNote"></p>
- </section>
+</section>
+
+<div class="grid g2">
  <section class="card">
   <div class="ch"><h2>Kun boʻyicha chiqim</h2>
    <div class="daynav"><button class="ghost ico" id="dPrev" aria-label="Oldingi kun">‹</button><b id="dLbl"></b><button class="ghost ico" id="dNext" aria-label="Keyingi kun">›</button></div>
@@ -65,15 +66,14 @@ tr.sel td{background:var(--gbg)}
   </table></div>
   <p class="note" id="dNote"></p>
  </section>
+ <section class="card">
+  <div class="ch"><h2>Kunlik yem chiqimi</h2><span class="meta">oxirgi 30 kun · kunni bossangiz, batafsil chiqadi</span></div>
+  <div class="scroll" style="max-height:520px"><table>
+   <thead><tr><th class="l">Sana</th><th>Tovuqlarga</th><th>Joʻjaga</th><th>Jami, kg</th><th>Qiymati, soʻm</th></tr></thead>
+   <tbody id="oRows"></tbody><tfoot id="oFoot"></tfoot>
+  </table></div>
+ </section>
 </div>
-
-<section class="card" style="margin-bottom:14px">
- <div class="ch"><h2>Kunlik yem chiqimi</h2><span class="meta">oxirgi 30 kun · kunni bossangiz, mahsulotlar boʻyicha chiqadi</span></div>
- <div class="scroll" style="max-height:520px"><table>
-  <thead><tr><th class="l">Sana</th><th>Tovuqlarga, kg</th><th>Joʻjaga, kg</th><th>Jami, kg</th><th>Qiymati, soʻm</th></tr></thead>
-  <tbody id="oRows"></tbody><tfoot id="oFoot"></tfoot>
- </table></div>
-</section>
 
 <section class="card">
  <div class="ch"><h2>Omborga kelgan yem</h2><span class="meta">oxirgi 30 kun</span></div>
@@ -113,9 +113,9 @@ function render(){
  const rows=S.items.filter(i=>i.open||i.came||i.used||i.perDay);
  $('sMeta').textContent=(S.counted?dayLabel(S.from)+' sanogʻidan':dayLabel(addDays(S.from,1))+' dan')+' bugungacha';
  $('sRows').innerHTML=rows.length?rows.map(i=>{const [c,t]=stockState(i);
-  return `<tr><td class="l">${esc(i.name)}</td><td class="${i.left<0?'neg':''}"><b>${fmt(i.left)}</b></td><td class="dsk">${i.came?fmt(i.came):'—'}</td><td class="dsk">${i.used?fmt(i.used):'—'}</td><td>${i.perDay?fq(i.perDay):'—'}</td><td>${daysLeft(i)}</td><td class="l">${c?`<span class="st ${c}">${t}</span>`:`<span class="meta">${t}</span>`}</td></tr>`}).join('')
-  :'<tr><td colspan="7" class="empty">Omborda maʼlumot yoʻq</td></tr>';
- $('sNote').innerHTML=`Qoldiq = oxirgi sanoq + keyin kelgan − ishchilar kiritgan chiqim. «Kuniga» — oxirgi 7 kundagi oʻrtacha chiqim${S.wDays?' ('+S.wDays+' kun)':''}.`;
+  return `<tr><td class="l">${esc(i.name)}</td><td class="${i.left<0?'neg':''}"><b>${fmt(i.left)}</b></td><td class="dsk">${i.came?fmt(i.came):'—'}</td><td>${i.usedT?fmt(i.usedT):'—'}</td><td>${i.usedJ?fmt(i.usedJ):'—'}</td><td>${perDayStr(i)}</td><td>${daysLeft(i)}</td><td class="l">${c?`<span class="st ${c}">${t}</span>`:`<span class="meta">${t}</span>`}</td></tr>`}).join('')
+  :'<tr><td colspan="8" class="empty">Omborda maʼlumot yoʻq</td></tr>';
+ $('sNote').innerHTML=`Qoldiq = oxirgi sanoq + keyin kelgan − ishchilar kiritgan chiqim (tovuqlarga va joʻjaga alohida). «Kuniga» — oxirgi 7 kundagi oʻrtacha chiqim${S.wDays?' ('+S.wDays+' kun)':''}. <b>~</b> belgili — hali chiqim kiritilmagan mahsulot uchun retsept boʻyicha taxmin. «Qorishma» — joʻja yemi hali chiqarilmagan, mahsulot joʻja retseptidagi nechta qorishmaga yetadi.`;
 
  // Kunlik chiqim (30 kun)
  const days=[];for(let d=today;d>=d30;d=addDays(d,-1))days.push(d);

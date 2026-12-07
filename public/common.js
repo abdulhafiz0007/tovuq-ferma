@@ -204,13 +204,29 @@ function stockNow(st, today) {
   const cs = (st.counts || []).filter(c => c.date >= s0 && c.date <= today).sort((a, b) => b.date.localeCompare(a.date));
   const w0 = addDays(today, -7), W = outs.filter(o => o.date > w0 && o.date <= today);
   const wDays = new Set(W.map(o => o.date)).size;
+  // Har guruhning oʻrtacha kunlik yemi (oxirgi 7 kunda shu guruhga chiqim kiritilgan kunlar boʻyicha)
+  const gAvg = {};
+  for (const g of Object.keys(GRP)) {
+    const G = W.filter(o => o.grp === g), n = new Set(G.map(o => o.date)).size;
+    gAvg[g] = n ? G.reduce((a, o) => a + outKg(o), 0) / n : 0;
+  }
+  if (!gAvg.tovuq && cfg.daily && cfg.daily.length) gAvg.tovuq = cfg.daily[cfg.daily.length - 1].kg;
+  const batch = { tovuq: cfg.items.reduce((a, i) => a + (i.kg || 0), 0), joja: cfg.items.reduce((a, i) => a + (i.jkg || 0), 0) };
+  const rk = { tovuq: 'kg', joja: 'jkg' };
   const items = stockItems(cfg).map(i => {
     const c = cs.find(c => i.id in c.items), from = c ? c.date : s0;
     const open = c ? c.items[i.id] : (cfg.open || {})[i.id] || 0;
     const came = recs.reduce((a, r) => a + (r.item === i.id && r.date > from && r.date <= today ? r.kg : 0), 0);
-    const used = outs.reduce((a, o) => a + (o.date > from && o.date <= today ? o.items[i.id] || 0 : 0), 0);
+    const usedBy = g => outs.reduce((a, o) => a + (o.grp === g && o.date > from && o.date <= today ? o.items[i.id] || 0 : 0), 0);
+    const usedT = usedBy('tovuq'), usedJ = usedBy('joja'), used = usedT + usedJ;
     const perDay = wDays ? W.reduce((a, o) => a + (o.items[i.id] || 0), 0) / wDays : 0, left = open + came - used;
-    return { ...i, from, open, came, used, left, perDay, days: perDay ? left / perDay : null };
+    // Chiqim hali kiritilmagan boʻlsa — retsept boʻyicha taxmin: guruhning kunlik yemi × mahsulotning retseptdagi ulushi
+    let est = 0;
+    if (!perDay) for (const g in rk) if (gAvg[g] && batch[g] && i[rk[g]] > 0) est += gAvg[g] * i[rk[g]] / batch[g];
+    const rate = perDay || est;
+    // Joʻja yemi hali chiqmagan — faqat joʻja retseptidagi mahsulot nechta qorishmaga yetishi
+    const batches = !rate && i.jkg > 0 ? left / i.jkg : null;
+    return { ...i, from, open, came, used, usedT, usedJ, left, perDay, est, days: rate ? left / rate : null, batches };
   });
   const from = cs.length ? cs[0].date : s0, have = new Set(outs.map(o => o.date)), miss = [];
   // Sanoqdan keyin (kechagacha) chiqim kiritilmagan kunlar
@@ -220,12 +236,16 @@ function stockNow(st, today) {
     kg: items.reduce((a, i) => a + pos(i), 0), sum: items.reduce((a, i) => a + pos(i) * i.price, 0) };
 }
 function stockState(i) {
-  if (!i.perDay) return i.left < 0 ? ['bad', 'Manfiy'] : ['', 'hali kiritilmagan'];
+  if (i.left < 0) return ['bad', 'Manfiy'];
+  if (!i.perDay && !i.est) return i.batches != null ? ['', 'joʻja uchun'] : ['', 'hali kiritilmagan'];
   if (i.left <= 0) return ['bad', 'Tugagan'];
   if (i.days < 3) return ['warn', 'Kam qoldi'];
   return ['ok', 'Yetarli'];
 }
-const daysLeft = i => i.days != null ? Math.max(0, Math.floor(i.days)) + ' kun' : '—';
+// Necha kunga yetadi: haqiqiy chiqimdan, yoki retsept boʻyicha taxmin (~), yoki joʻja uchun — nechta qorishma
+const daysLeft = i => i.days != null ? (i.est ? '~' : '') + Math.max(0, Math.floor(i.days)) + ' kun'
+  : i.batches != null ? Math.max(0, Math.floor(i.batches)) + ' qorishma' : '—';
+const perDayStr = i => i.perDay ? fq(i.perDay) : i.est ? '~' + fq(Math.round(i.est * 10) / 10) : '—';
 
 /* ---------- Ombor sanogʻi: haqiqiy yem sarfi ---------- */
 // Sanoq — shu kuni kechqurun omborda qolgan miqdor. Ikki sanoq orasidagi sarf:
