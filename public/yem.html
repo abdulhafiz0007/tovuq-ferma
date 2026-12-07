@@ -25,6 +25,9 @@ main{max-width:560px}
 .tot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 4px;padding:14px 16px;background:var(--gbg);border-radius:12px}
 .tot span{font-weight:600}
 .tot b{font-size:28px;font-weight:800;color:var(--g);font-variant-numeric:tabular-nums}
+.rnote{background:var(--soft);border-radius:10px;padding:10px 12px;margin:12px 0 0;font-size:14px}
+.rnote b{font-variant-numeric:tabular-nums}
+.fld label small b{color:var(--ink);font-weight:600}
 .save{width:100%;justify-content:center;min-height:52px;font-size:17px;margin-top:14px}
 .msg{min-height:20px;text-align:center;margin-top:10px}
 .big-login input{font-size:18px;min-height:50px}
@@ -63,6 +66,7 @@ tr.pick{cursor:pointer}
     <button type="button" data-g="joja" aria-pressed="false">Joʻjaga</button>
    </div>
    <div class="fld"><label for="odate">Sana</label><input id="odate" type="date" required></div>
+   <div class="rnote" id="rnote" hidden></div>
    <p class="sec">Qaysi mahsulotdan qancha chiqdi, kg</p>
    <div id="orows"></div>
    <div class="fld txt"><input id="onote" maxlength="200" placeholder="Izoh (ixtiyoriy)" aria-label="Izoh"></div>
@@ -123,8 +127,13 @@ document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{grp=b.dataset.g;
 const cur=()=>ST.outs.find(o=>o.date===$('odate').value&&o.grp===grp);
 function fillOut(){
  const o=cur(),S=stockNow(ST,today),left=id=>(S.items.find(i=>i.id===id)||{}).left;
- $('orows').innerHTML=stockItems(ST.cfg).map(i=>{const l=left(i.id);
-  return `<div class="fld"><label for="q_${i.id}">${esc(i.name)}<small>omborda: ${l!=null?fmt(l):'—'} kg</small></label><input id="q_${i.id}" data-id="${i.id}" class="oq" inputmode="decimal" placeholder="0"></div>`}).join('');
+ // Joʻja tanlansa — joʻja retsepti koʻrinadi (faqat maʼlumot uchun) va retseptdagi mahsulotlar oldinda turadi
+ const J=grp==='joja',I=J?[...ST.cfg.items.filter(i=>i.jkg>0),...stockItems(ST.cfg).filter(i=>!(i.jkg>0))]:stockItems(ST.cfg);
+ const jb=ST.cfg.items.reduce((a,i)=>a+(i.jkg||0),0);
+ $('rnote').hidden=!(J&&jb);
+ $('rnote').innerHTML=`<b>Joʻja retsepti:</b> 1 qorishma = <b>${fq(jb)} kg</b>. Har bir mahsulot yonida retseptdagi miqdori yozilgan.`;
+ $('orows').innerHTML=I.map(i=>{const l=left(i.id);
+  return `<div class="fld"><label for="q_${i.id}">${esc(i.name)}<small>${J&&i.jkg>0?`retseptda: <b>${fq(i.jkg)} kg</b> · `:''}omborda: ${l!=null?fmt(l):'—'} kg</small></label><input id="q_${i.id}" data-id="${i.id}" class="oq" inputmode="decimal" placeholder="0"></div>`}).join('');
  $('orows').querySelectorAll('input').forEach(el=>{numInput(el);el.addEventListener('input',oTot);if(o&&o.items[el.dataset.id])setNum(el,o.items[el.dataset.id])});
  $('onote').value=o?o.note||'':'';
  $('osave').textContent=o?'Oʻzgartirib saqlash':'Saqlash';$('odel').hidden=!o;
