@@ -127,14 +127,22 @@ document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{grp=b.dataset.g;
 const cur=()=>ST.outs.find(o=>o.date===$('odate').value&&o.grp===grp);
 function fillOut(){
  const o=cur(),S=stockNow(ST,today),left=id=>(S.items.find(i=>i.id===id)||{}).left;
- // Joʻja tanlansa — joʻja retsepti koʻrinadi (faqat maʼlumot uchun) va retseptdagi mahsulotlar oldinda turadi
- const J=grp==='joja',I=J?[...ST.cfg.items.filter(i=>i.jkg>0),...stockItems(ST.cfg).filter(i=>!(i.jkg>0))]:stockItems(ST.cfg);
- const jb=ST.cfg.items.reduce((a,i)=>a+(i.jkg||0),0);
- $('rnote').hidden=!(J&&jb);
- $('rnote').innerHTML=`<b>Joʻja retsepti:</b> 1 qorishma = <b>${fq(jb)} kg</b>. Har bir mahsulot yonida retseptdagi miqdori yozilgan.`;
+ // Har guruhga oʻz retseptidagi mahsulotlar (tovuq: kg, joʻja: jkg) + shu kungi yozuvda bor boʻlsa, oʻshalar ham.
+ // Retsept boʻsh boʻlsa — hamma mahsulot.
+ const k=grp==='joja'?'jkg':'kg',R=ST.cfg.items.filter(i=>i[k]>0);
+ const I=R.length?[...R,...ST.cfg.items.filter(i=>!(i[k]>0)&&o&&o.items[i.id])]:stockItems(ST.cfg);
+ const rb=R.reduce((a,i)=>a+i[k],0);
+ $('rnote').hidden=!rb;
+ $('rnote').innerHTML=`<b>${grp==='joja'?'Joʻja':'Tovuq'} retsepti:</b> 1 qorishma = <b>${fq(rb)} kg</b>. Har bir mahsulot ostida retseptdagi miqdori yozilgan. Kiritilmagan mahsulot — 0 (qoʻshilmagan).`;
  $('orows').innerHTML=I.map(i=>{const l=left(i.id);
-  return `<div class="fld"><label for="q_${i.id}">${esc(i.name)}<small>${J&&i.jkg>0?`retseptda: <b>${fq(i.jkg)} kg</b> · `:''}omborda: ${l!=null?fmt(l):'—'} kg</small></label><input id="q_${i.id}" data-id="${i.id}" class="oq" inputmode="decimal" placeholder="0"></div>`}).join('');
- $('orows').querySelectorAll('input').forEach(el=>{numInput(el);el.addEventListener('input',oTot);if(o&&o.items[el.dataset.id])setNum(el,o.items[el.dataset.id])});
+  return `<div class="fld"><label for="q_${i.id}">${esc(i.name)}<small>${i[k]>0?`retseptda: <b>${fq(i[k])} kg</b> · `:''}omborda: ${l!=null?fmt(l):'—'} kg</small></label><input id="q_${i.id}" data-id="${i.id}" class="oq" inputmode="decimal" value="0"></div>`}).join('');
+ $('orows').querySelectorAll('input').forEach(el=>{
+  numInput(el);el.addEventListener('input',oTot);
+  if(o&&o.items[el.dataset.id])setNum(el,o.items[el.dataset.id]);
+  // 0 turgan katakka bosilsa — 0 belgilanadi, yozilgan son uning oʻrniga tushadi; boʻsh qolsa yana 0
+  el.addEventListener('focus',()=>{if(num(el)===0)el.select()});
+  el.addEventListener('blur',()=>{if(!el.value.trim())el.value='0'});
+ });
  $('onote').value=o?o.note||'':'';
  $('osave').textContent=o?'Oʻzgartirib saqlash':'Saqlash';$('odel').hidden=!o;
  $('omsg').textContent=o?(GRP[grp]+' uchun '+($('odate').value===today?'bugun':dayLabel($('odate').value))+' kiritilgan. Xato boʻlsa, toʻgʻrilab saqlang.'):'';
