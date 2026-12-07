@@ -49,8 +49,8 @@ tr.sel td{background:var(--gbg)}
 <section class="card" style="margin-bottom:14px">
   <div class="ch"><h2>Ombor qoldigʻi</h2><span class="meta" id="sMeta"></span></div>
   <div class="scroll"><table>
-   <thead><tr><th class="l">Mahsulot</th><th>Qoldiq, kg</th><th class="dsk">Kelgan</th><th>Tovuqlarga</th><th>Joʻjaga</th><th>Kuniga</th><th>Yetadi</th><th class="l">Holat</th></tr></thead>
-   <tbody id="sRows"><tr><td colspan="8" class="empty">Yuklanmoqda…</td></tr></tbody>
+   <thead><tr><th class="l">Mahsulot</th><th>Qoldiq, kg</th><th>Yetadi</th><th class="l">Holat</th></tr></thead>
+   <tbody id="sRows"><tr><td colspan="4" class="empty">Yuklanmoqda…</td></tr></tbody>
   </table></div>
   <p class="note" id="sNote"></p>
 </section>
@@ -67,7 +67,7 @@ tr.sel td{background:var(--gbg)}
   <p class="note" id="dNote"></p>
  </section>
  <section class="card">
-  <div class="ch"><h2>Kunlik yem chiqimi</h2><span class="meta">oxirgi 30 kun · kunni bossangiz, batafsil chiqadi</span></div>
+  <div class="ch"><h2>Kunlik yem chiqimi</h2><span class="meta">1-dekabrdan · kunni bossangiz, batafsil chiqadi</span></div>
   <div class="scroll" style="max-height:520px"><table>
    <thead><tr><th class="l">Sana</th><th>Tovuqlarga</th><th>Joʻjaga</th><th>Jami, kg</th><th>Qiymati, soʻm</th></tr></thead>
    <tbody id="oRows"></tbody><tfoot id="oFoot"></tfoot>
@@ -76,7 +76,7 @@ tr.sel td{background:var(--gbg)}
 </div>
 
 <section class="card">
- <div class="ch"><h2>Omborga kelgan yem</h2><span class="meta">oxirgi 30 kun</span></div>
+ <div class="ch"><h2>Omborga kelgan yem</h2><span class="meta">1-dekabrdan</span></div>
  <div class="scroll" style="max-height:460px"><table>
   <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th class="l">Izoh</th></tr></thead>
   <tbody id="iRows"></tbody>
@@ -87,7 +87,8 @@ tr.sel td{background:var(--gbg)}
 
 <script src="/common.js"></script>
 <script>
-const today=iso(new Date()),d30=addDays(today,-29);
+// Kunlik chiqim va kelgan yem roʻyxati 1-dekabrdan boshlanadi
+const today=iso(new Date()),d30='2026-12-01';
 let ST=null,day=today;
 const kg=v=>fmt(v)+' kg';
 const nm=(id)=>(ST.cfg.items.find(i=>i.id===id)||{}).name||id;
@@ -113,9 +114,9 @@ function render(){
  const rows=S.items.filter(i=>i.open||i.came||i.used||i.perDay);
  $('sMeta').textContent=(S.counted?dayLabel(S.from)+' sanogʻidan':dayLabel(addDays(S.from,1))+' dan')+' bugungacha';
  $('sRows').innerHTML=rows.length?rows.map(i=>{const [c,t]=stockState(i);
-  return `<tr><td class="l">${esc(i.name)}</td><td class="${i.left<0?'neg':''}"><b>${fmt(i.left)}</b></td><td class="dsk">${i.came?fmt(i.came):'—'}</td><td>${i.usedT?fmt(i.usedT):'—'}</td><td>${i.usedJ?fmt(i.usedJ):'—'}</td><td>${perDayStr(i)}</td><td>${daysLeft(i)}</td><td class="l">${c?`<span class="st ${c}">${t}</span>`:`<span class="meta">${t}</span>`}</td></tr>`}).join('')
-  :'<tr><td colspan="8" class="empty">Omborda maʼlumot yoʻq</td></tr>';
- $('sNote').innerHTML=`Qoldiq = oxirgi sanoq + keyin kelgan − ishchilar kiritgan chiqim (tovuqlarga va joʻjaga alohida). «Kuniga» — oxirgi 7 kundagi oʻrtacha chiqim${S.wDays?' ('+S.wDays+' kun)':''}. <b>~</b> belgili — hali chiqim kiritilmagan mahsulot uchun retsept boʻyicha taxmin. «Qorishma» — joʻja yemi hali chiqarilmagan, mahsulot joʻja retseptidagi nechta qorishmaga yetadi.`;
+  return `<tr><td class="l">${esc(i.name)}</td><td class="${i.left<0?'neg':''}"><b>${fmt(i.left)}</b></td><td>${daysLeft(i)}</td><td class="l">${c?`<span class="st ${c}">${t}</span>`:`<span class="meta">${t}</span>`}</td></tr>`}).join('')
+  :'<tr><td colspan="4" class="empty">Omborda maʼlumot yoʻq</td></tr>';
+ $('sNote').innerHTML=`Qoldiq = oxirgi sanoq + keyin kelgan − ishchilar kiritgan chiqim. «Yetadi» — oxirgi 7 kundagi oʻrtacha chiqim boʻyicha; <b>~</b> belgili — hali chiqim kiritilmagan mahsulot uchun retsept boʻyicha taxmin. «Qorishma» — joʻja yemi hali chiqarilmagan, mahsulot joʻja retseptidagi nechta qorishmaga yetadi.`;
 
  // Kunlik chiqim (30 kun)
  const days=[];for(let d=today;d>=d30;d=addDays(d,-1))days.push(d);
@@ -130,7 +131,7 @@ function render(){
  // Kelgan yem
  const R=ST.recs.filter(r=>r.date>=d30&&r.date<=today).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
  $('iRows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td class="l wrap">${esc(r.note||'')}</td></tr>`).join('')
-  :'<tr><td colspan="4" class="empty">Oxirgi 30 kunda yem kelmagan</td></tr>';
+  :'<tr><td colspan="4" class="empty">1-dekabrdan beri yem kelmagan</td></tr>';
  const by={};R.forEach(r=>by[r.item]=(by[r.item]||0)+r.kg);
  $('iNote').textContent=R.length?'Jami: '+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>nm(k)+' '+fmt(v)+' kg').join(' · '):'';
  renderDay();
