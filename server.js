@@ -407,7 +407,11 @@ async function getStock() {
     if (!j && (await redis(['SET', 'ferma:stockcfg:jrcp', '1', 'NX'])) === 'OK') {
       cfg = addJojaRcp(cfg); await redis(['SET', 'ferma:stockcfg', JSON.stringify(cfg)]);
     }
-    return { cfg, recs: vals(h), counts: vals(k), outs: vals(o) };
+    const st = { cfg, recs: vals(h), counts: vals(k), outs: vals(o) };
+    // Bir marta: avtomatik «Yem» yozuvi paydo boʻlishidan oldin kiritilgan tovuq chiqimlari ham kirim-chiqimga tushadi
+    if ((await redis(['SET', 'ferma:yemsync', '1', 'NX'])) === 'OK')
+      for (const x of st.outs) if (x.grp === 'tovuq') await syncYemSafe(x.date, st);
+    return st;
   }
   const d = readSF();
   if (!d.jrcp) { d.cfg = addJojaRcp(d.cfg || DEFAULT_STOCK); d.jrcp = 1; writeSF(d); }
@@ -420,6 +424,25 @@ async function putStockOut(r) {
   if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:stockout', k, JSON.stringify(r)]);
   const d = readSF(); (d.outs = d.outs || {})[k] = r; writeSF(d);
 }
+// Tovuqlarga chiqarilgan yem kirim-chiqim yozuvlariga (admin panel) avtomatik «Yem» chiqimi boʻlib tushadi:
+// miqdor = jami kg, summa = kg × ombordagi narx. Shu kunga qoʻlda yozilgan «Yem» boʻlsa — oʻsha yozuv yangilanadi
+// (ikki marta hisoblanmasin). Joʻja yemi fermaning kirim-chiqimiga qoʻshilmaydi (joʻja hisobi alohida).
+async function syncYem(date, st) {
+  st = st || await getStock();
+  const o = st.outs.find(x => x.date === date && x.grp === 'tovuq');
+  const day = (await getEntries([date.slice(0, 7)])).filter(e => e.date === date && e.type === 'out' && e.cat === 'yem');
+  const auto = day.filter(e => e.auto === 'yem');
+  if (!o) { for (const e of auto) await delEntry(e.id); return; }
+  const price = id => (st.cfg.items.find(i => i.id === id) || {}).price || 0;
+  const qty = Math.round(Object.values(o.items).reduce((a, b) => a + b, 0) * 100) / 100;
+  const amount = Math.round(Object.entries(o.items).reduce((a, [k, v]) => a + v * price(k), 0));
+  const keep = auto[0] || day[0];
+  for (const e of auto) if (e !== keep) await delEntry(e.id);
+  if (keep && keep.auto === 'yem' && keep.qty === qty && keep.amount === amount) return;
+  await putEntry({ date, type: 'out', cat: 'yem', amount, qty, period: null, note: 'ombordan avtomatik', auto: 'yem',
+    id: keep ? keep.id : newId(date), ts: Date.now() });
+}
+const syncYemSafe = async (date, st) => { try { await syncYem(date, st); } catch (e) { console.error('syncYem', date, e.message); } };
 async function delStockOut(date, grp) {
   const k = date + '.' + grp;
   if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:stockout', k])) > 0;
@@ -558,6 +581,7 @@ app.put('/api/stock/out/:date/:grp', authY, async (req, res) => {
     if (!Object.keys(items).length) return res.status(400).json({ error: 'Hech boʻlmasa bitta mahsulot miqdorini kiriting' });
     const r = { date, grp, items, note: String(b.note || '').trim().slice(0, 200), by: isAdmin(req) ? 'admin' : 'ishchi', ts: Date.now() };
     await putStockOut(r);
+    if (grp === 'tovuq') await syncYemSafe(date);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
@@ -565,7 +589,7 @@ app.delete('/api/stock/out/:date/:grp', authY, async (req, res) => {
   const { date, grp } = req.params;
   if (!validDate(date) || !OUT_GRPS.includes(grp)) return res.status(400).json({ error: 'Sana yoki guruh notoʻgʻri' });
   if (!yemDateOk(req, date)) return res.status(400).json({ error: OLD_MSG });
-  try { res.json({ ok: await delStockOut(date, grp) }); }
+  try { const ok = await delStockOut(date, grp); if (grp === 'tovuq') await syncYemSafe(date); res.json({ ok }); }
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
