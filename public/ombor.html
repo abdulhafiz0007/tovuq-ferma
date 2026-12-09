@@ -25,6 +25,7 @@ tr.sel td{background:var(--gbg)}
 .daynav b{min-width:110px;text-align:center;font-size:14px}
 @media (max-width:600px){.dsk{display:none}.hero .side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}}
 </style>
+<script type="speculationrules">{"prerender":[{"urls":["/"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
 <header class="top">
@@ -75,8 +76,13 @@ tr.sel td{background:var(--gbg)}
  </section>
 </div>
 
-<section class="card">
- <div class="ch"><h2>Omborga kelgan yem</h2><span class="meta">1-dekabrdan</span></div>
+<section class="card" id="kelgan" style="scroll-margin-top:70px">
+ <div class="ch"><h2 id="kmH">Shu oy omborga kelgan yem</h2></div>
+ <div class="scroll"><table>
+  <thead><tr><th class="l">Mahsulot</th><th>Necha marta</th><th>kg</th><th>Summa, soʻm</th></tr></thead>
+  <tbody id="kmRows"></tbody><tfoot id="kmFoot"></tfoot>
+ </table></div>
+ <h3 style="font-size:14px;margin:18px 0 6px;padding-top:14px;border-top:1px solid var(--line)">Har bir kelish — sana boʻyicha <span class="meta" style="font-weight:400">· 1-dekabrdan</span></h3>
  <div class="scroll" style="max-height:460px"><table>
   <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th>Narxi, soʻm/kg</th><th>Summa, soʻm</th><th class="l">Izoh</th></tr></thead>
   <tbody id="iRows"></tbody>
@@ -133,8 +139,18 @@ function render(){
  $('iRows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td>${r.price!=null?fmt(r.price):'<span class="meta">~'+fmt(inPrice(r,ST.cfg))+'</span>'}</td><td>${r.price!=null?'':'<span class="meta">~</span>'}${fmt(inSum(r,ST.cfg))}</td><td class="l wrap">${esc(r.note||'')}</td></tr>`).join('')
   :'<tr><td colspan="6" class="empty">1-dekabrdan beri yem kelmagan</td></tr>';
  const by={};R.forEach(r=>by[r.item]=(by[r.item]||0)+r.kg);
+ // Shu oy: mahsulotlar boʻyicha (necha marta, kg, summa)
+ const mk=today.slice(0,7),M=ST.recs.filter(r=>r.date.slice(0,7)===mk&&r.date<=today),bm={};
+ for(const r of M){const o=bm[r.item]=bm[r.item]||{n:0,kg:0,sum:0};o.n++;o.kg+=r.kg;o.sum+=inSum(r,ST.cfg)}
+ const BM=Object.entries(bm).sort((a,b)=>b[1].sum-a[1].sum),mest=M.some(r=>r.price==null);
+ $('kmH').textContent='Shu oy omborga kelgan yem — '+MO[+mk.slice(5)-1];
+ $('kmRows').innerHTML=BM.length?BM.map(([id,o])=>`<tr><td class="l">${esc(nm(id))}</td><td>${o.n}</td><td>${fmt(o.kg)}</td><td>${fmt(o.sum)}</td></tr>`).join('')
+  :'<tr><td colspan="4" class="empty">Bu oyda omborga yem kelmagan</td></tr>';
+ $('kmFoot').innerHTML=BM.length?`<tr><td class="l">Jami</td><td>${M.length}</td><td>${fmt(M.reduce((a,r)=>a+r.kg,0))}</td><td>${mest?'~':''}${fmt(M.reduce((a,r)=>a+inSum(r,ST.cfg),0))}</td></tr>`:'';
  $('iNote').innerHTML=R.length?'Jami: '+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(nm(k))+' '+fmt(v)+' kg').join(' · ')+' · summa '+fmt(R.reduce((a,r)=>a+inSum(r,ST.cfg),0))+' soʻm'+(R.some(r=>r.price==null)?'. <b>~</b> — partiya narxi yozilmagan, ombordagi joriy narx olingan.':''):'';
  renderDay();
+ // Dashboarddan «Shu oy kelgan yem» bosib kelinganda — maʼlumot chiqqach shu kartaga
+ if(location.hash==='#kelgan')$('kelgan').scrollIntoView();
 }
 function renderDay(){
  $('dLbl').textContent=day===today?'Bugun':dayLabel(day);
