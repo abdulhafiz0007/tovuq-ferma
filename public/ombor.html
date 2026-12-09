@@ -78,7 +78,7 @@ tr.sel td{background:var(--gbg)}
 <section class="card">
  <div class="ch"><h2>Omborga kelgan yem</h2><span class="meta">1-dekabrdan</span></div>
  <div class="scroll" style="max-height:460px"><table>
-  <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th class="l">Izoh</th></tr></thead>
+  <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th>Narxi, soʻm/kg</th><th>Summa, soʻm</th><th class="l">Izoh</th></tr></thead>
   <tbody id="iRows"></tbody>
  </table></div>
  <p class="note" id="iNote"></p>
@@ -130,10 +130,10 @@ function render(){
 
  // Kelgan yem
  const R=ST.recs.filter(r=>r.date>=d30&&r.date<=today).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
- $('iRows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td class="l wrap">${esc(r.note||'')}</td></tr>`).join('')
-  :'<tr><td colspan="4" class="empty">1-dekabrdan beri yem kelmagan</td></tr>';
+ $('iRows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td>${r.price!=null?fmt(r.price):'<span class="meta">~'+fmt(inPrice(r,ST.cfg))+'</span>'}</td><td>${r.price!=null?'':'<span class="meta">~</span>'}${fmt(inSum(r,ST.cfg))}</td><td class="l wrap">${esc(r.note||'')}</td></tr>`).join('')
+  :'<tr><td colspan="6" class="empty">1-dekabrdan beri yem kelmagan</td></tr>';
  const by={};R.forEach(r=>by[r.item]=(by[r.item]||0)+r.kg);
- $('iNote').textContent=R.length?'Jami: '+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>nm(k)+' '+fmt(v)+' kg').join(' · '):'';
+ $('iNote').innerHTML=R.length?'Jami: '+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(nm(k))+' '+fmt(v)+' kg').join(' · ')+' · summa '+fmt(R.reduce((a,r)=>a+inSum(r,ST.cfg),0))+' soʻm'+(R.some(r=>r.price==null)?'. <b>~</b> — partiya narxi yozilmagan, ombordagi joriy narx olingan.':''):'';
  renderDay();
 }
 function renderDay(){

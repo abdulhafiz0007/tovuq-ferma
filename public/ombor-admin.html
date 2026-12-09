@@ -78,12 +78,13 @@ td.items{white-space:normal;min-width:220px;color:var(--mut);font-size:13px;text
    <div><label for="sdate">Sana</label><input id="sdate" type="date" required></div>
    <div><label for="sitem">Mahsulot</label><select id="sitem"></select></div>
    <div><label for="skg">Ogʻirligi, kg</label><input id="skg" inputmode="decimal" placeholder="masalan: 12 100" required></div>
+   <div><label for="sprice">Narxi, soʻm/kg</label><input id="sprice" inputmode="decimal" placeholder="masalan: 4 000"></div>
    <div><label for="snote">Izoh</label><input id="snote" maxlength="200" placeholder="ixtiyoriy"></div>
    <div><button style="width:100%;justify-content:center">Qoʻshish</button></div>
   </form>
   <p class="note neg" id="smsg" role="status" style="margin:-6px 0 10px"></p>
   <div class="scroll" style="max-height:480px"><table>
-   <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th class="l">Izoh</th><th style="width:40px"></th></tr></thead>
+   <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th>Narxi, soʻm/kg</th><th>Summa, soʻm</th><th class="l">Izoh</th><th style="width:40px"></th></tr></thead>
    <tbody id="hrows"></tbody>
   </table></div>
  </div>
@@ -188,20 +189,38 @@ function renderIns(){
  if(sel)$('sitem').value=sel;
  const R=[...ST.recs].sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
  $('hmeta').textContent=R.length?R.length+' ta · '+fmt(R.reduce((a,r)=>a+r.kg,0))+' kg':'';
- $('hrows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td class="l wrap">${esc(r.note||'')}</td><td><button class="ico del" data-hd="${r.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
-  :'<tr><td colspan="5" class="empty">Hali yozuv yoʻq</td></tr>';
+ $('hrows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td><button type="button" class="ghost ico" data-hp="${r.id}" title="Narxni oʻzgartirish" style="font-variant-numeric:tabular-nums">${r.price!=null?fmt(r.price):'<span class="meta">narx kiriting</span>'} ✎</button></td><td>${r.price!=null?fmt(r.kg*r.price):'<span class="meta">~'+fmt(inSum(r,ST.cfg))+'</span>'}</td><td class="l wrap">${esc(r.note||'')}</td><td><button class="ico del" data-hd="${r.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
+  :'<tr><td colspan="7" class="empty">Hali yozuv yoʻq</td></tr>';
 }
+// Mahsulot tanlanganda narx maydoniga ombordagi joriy narx qoʻyiladi (shu partiya narxi boshqa boʻlsa — oʻzgartiring)
+const fillPrice=()=>{const it=ST&&ST.cfg.items.find(i=>i.id===$('sitem').value);$('sprice').value=it&&it.price?fq(it.price):''};
+$('sitem').addEventListener('change',fillPrice);
+numInput($('sprice'));
 numInput($('skg'));
 $('sform').onsubmit=async ev=>{
  ev.preventDefault();$('smsg').textContent='';
  const kg=num($('skg'));
  if(!(kg>0)){$('smsg').textContent='Ogʻirlikni kiriting';$('skg').focus();return}
  try{
-  const j=await api('/api/stock/in','POST',{date:$('sdate').value,item:$('sitem').value,kg,note:$('snote').value});
+  const p=num($('sprice'));
+  if($('sprice').value.trim()&&!(p>0)){$('smsg').textContent='Narx notoʻgʻri';$('sprice').focus();return}
+  const j=await api('/api/stock/in','POST',{date:$('sdate').value,item:$('sitem').value,kg,price:p>0?p:null,note:$('snote').value});
   toast(nm(j.item)+': '+fq(j.kg)+' kg qoʻshildi');$('skg').value=$('snote').value='';$('skg').focus();load();
  }catch(e){$('smsg').textContent=e.message}
 };
 $('hrows').addEventListener('click',async e=>{
+ const pb=e.target.closest('[data-hp]');
+ if(pb){
+  const r=ST.recs.find(x=>x.id===pb.dataset.hp);
+  const v=prompt(`${dayLabel(r.date)}: ${nm(r.item)} — ${fq(r.kg)} kg
+
+Shu partiyaning narxi, soʻm/kg (boʻsh qoldirsangiz — narx oʻchadi):`,r.price!=null?r.price:inPrice(r,ST.cfg));
+  if(v===null)return;
+  const p=v.trim()?parseFloat(v.replace(/\s/g,'').replace(',','.')):null;
+  if(p!==null&&!(p>0)){toast('Narx notoʻgʻri');return}
+  try{await api('/api/stock/in/'+encodeURIComponent(r.id),'PUT',{price:p});toast('Narx saqlandi');load()}catch(err){toast(err.message)}
+  return;
+ }
  const b=e.target.closest('[data-hd]');if(!b)return;
  const r=ST.recs.find(x=>x.id===b.dataset.hd);
  if(!confirm(`${dayLabel(r.date)}: ${nm(r.item)} — ${fq(r.kg)} kg\n\nShu yozuv oʻchirilsinmi?`))return;
@@ -256,7 +275,7 @@ $('cfgform').onsubmit=async ev=>{
 /* ---------- Kirish ---------- */
 function show(){
  $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
- $('cntdate').value=$('sdate').value=today;$('cntdate').max=today;load();
+ $('cntdate').value=$('sdate').value=today;$('cntdate').max=today;load().then(fillPrice);
 }
 async function init(){
  let a=false;try{a=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}

@@ -520,6 +520,8 @@ app.put('/api/stock/cfg', auth, async (req, res) => {
 // Yem ishchisi faqat oxirgi 7 kunni kiritadi/oʻchiradi; admin — istalgan kunni
 const yemDateOk = (req, date) => validDate(date) && (isAdmin(req) || (date <= shiftDate(tashkentToday(), 1) && date >= shiftDate(tashkentToday(), -7)));
 const OLD_MSG = 'Faqat oxirgi 7 kunni kiritish yoki oʻzgartirish mumkin';
+// Kelgan partiya narxi, soʻm/kg: boʻsh — null (narx yozilmagan), notoʻgʻri — undefined
+const inPriceOf = v => v == null || v === '' ? null : Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= 1e9 ? Math.round(Number(v) * 100) / 100 : undefined;
 // Omborga kelgan yemni faqat admin kiritadi
 app.post('/api/stock/in', auth, async (req, res) => {
   const b = req.body || {};
@@ -529,7 +531,22 @@ app.post('/api/stock/in', auth, async (req, res) => {
   try {
     const { cfg } = await getStock();
     if (!cfg.items.some(i => i.id === b.item)) return res.status(400).json({ error: 'Mahsulot notoʻgʻri' });
-    const r = { id: newId(b.date), date: b.date, item: b.item, kg: Math.round(kg * 100) / 100, note: String(b.note || '').trim().slice(0, 200), ts: Date.now() };
+    const price = inPriceOf(b.price);
+    if (price === undefined) return res.status(400).json({ error: 'Narx notoʻgʻri' });
+    const r = { id: newId(b.date), date: b.date, item: b.item, kg: Math.round(kg * 100) / 100, ...(price != null ? { price } : {}), note: String(b.note || '').trim().slice(0, 200), ts: Date.now() };
+    await putStockIn(r);
+    res.json(r);
+  } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+// Kelgan yem narxini (soʻm/kg) keyin qoʻyish yoki oʻzgartirish: {price} — boʻsh boʻlsa narx olib tashlanadi
+app.put('/api/stock/in/:id', auth, async (req, res) => {
+  if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
+  const price = inPriceOf((req.body || {}).price);
+  if (price === undefined) return res.status(400).json({ error: 'Narx notoʻgʻri' });
+  try {
+    const old = (await getStock()).recs.find(x => x.id === req.params.id);
+    if (!old) return res.status(404).json({ error: 'Yozuv topilmadi' });
+    const r = { ...old }; delete r.price; if (price != null) r.price = price;
     await putStockIn(r);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }

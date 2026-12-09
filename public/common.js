@@ -195,6 +195,9 @@ async function getStock() {
 const GRP = { tovuq: 'Tovuqlar', joja: 'Joʻja' };
 // Avval retseptdagi (tovuq yoki joʻja) mahsulotlar, keyin qolganlari
 const stockItems = cfg => { const r = i => i.kg > 0 || i.jkg > 0; return [...cfg.items.filter(r), ...cfg.items.filter(i => !r(i))]; };
+// Kelgan partiya: oʻz narxi yozilgan boʻlsa oʻsha, boʻlmasa ombordagi joriy narx (taxminiy)
+const inPrice = (r, cfg) => r.price != null ? r.price : (cfg.items.find(i => i.id === r.item) || {}).price || 0;
+const inSum = (r, cfg) => r.kg * inPrice(r, cfg);
 const outKg = o => Object.values(o.items).reduce((a, b) => a + b, 0);
 const outSum = (o, cfg) => Object.entries(o.items).reduce((a, [k, v]) => a + v * ((cfg.items.find(i => i.id === k) || {}).price || 0), 0);
 // Ombor qoldigʻi: oxirgi ombor sanogʻi (shu kuni kechqurun) + keyin kelgan − keyin chiqarilgan (ishchilar kiritgan kunlik chiqim).
