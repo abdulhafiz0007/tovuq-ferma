@@ -85,6 +85,9 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 
 /* Oylik hisobot */
 #repCard{scroll-margin-top:70px}
+/* Yem ombori qisqacha */
+.omh{font-size:14px;font-weight:700;margin:14px 0 4px}
+@media (max-width:600px){#omTiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 .rep h3{font-size:14px;font-weight:700;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
 .rep .tiles{margin-bottom:0}
 /* Hisob varaqasi: kirim, chiqim, sof foyda */
@@ -201,6 +204,14 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  </div>
  <p class="lnote" id="lnote" hidden></p>
  <div class="tiles" id="ltiles" style="margin-bottom:0"><div class="empty wide">Yuklanmoqda…</div></div>
+</section>
+
+<section class="card" id="omCard" style="margin-bottom:14px" hidden>
+ <div class="ch"><h2>Yem ombori</h2><a class="btn ghost" href="/ombor" style="min-height:36px;padding:6px 12px">Batafsil →</a></div>
+ <div class="tiles" id="omTiles" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+ <h3 class="omh">Tez tugaydigan mahsulotlar</h3>
+ <div class="scroll"><table><thead><tr><th class="l">Mahsulot</th><th>Qoldiq, kg</th><th>Yetadi</th><th class="l">Holat</th></tr></thead><tbody id="omRows"></tbody></table></div>
+ <p class="note" id="omNote"></p>
 </section>
 
 <section class="card" id="trendCard" style="margin-bottom:14px">
@@ -429,6 +440,26 @@ function miniChart(box,pts,o){
  box.querySelectorAll('.hit').forEach(el=>{el.addEventListener('mouseenter',()=>show(el));el.addEventListener('click',()=>show(el))});
  svg.addEventListener('mouseleave',()=>{tip.hidden=true;if(on)on.classList.remove('on')});
 }
+/* ---------- Yem ombori: eng muhimi (batafsil /ombor da) ---------- */
+function omborInit(){
+ if(!ST||!ST.cfg){$('omCard').hidden=true;return}
+ const today=iso(new Date()),S=stockNow({...ST,outs:ST.outs||[],counts:ST.counts||[]},today);
+ const O=(ST.outs||[]).filter(o=>o.date===today),tk=O.reduce((a,o)=>a+outKg(o),0);
+ $('omTiles').innerHTML=
+  tile('Omborda jami',fmt(S.kg)+'<small>kg</small>')+
+  tile('Qiymati',short(S.sum)+'<small>soʻm</small>')+
+  tile('Bugun chiqarildi',O.length?fmt(tk)+'<small>kg</small>':'<small style="margin:0">kiritilmagan</small>')+
+  tile('Oʻrtacha kuniga',S.wDays?fmt(S.perDay)+'<small>kg</small>':'—');
+ // Kunlarda hisoblanadigan mahsulotlar — eng kam yetadiganidan; tugagan va kam qolganlar albatta chiqadi
+ const I=S.items.filter(i=>i.days!=null||i.left<0).sort((a,b)=>(a.left<0?-1:a.days)-(b.left<0?-1:b.days));
+ const bad=I.filter(i=>{const c=stockState(i)[0];return c==='bad'||c==='warn'});
+ const R=I.slice(0,Math.max(5,bad.length));
+ $('omRows').innerHTML=R.length?R.map(i=>{const [c,t]=stockState(i);
+  return `<tr><td class="l">${esc(i.name)}</td><td class="${i.left<0?'neg':''}"><b>${fmt(i.left)}</b></td><td>${daysLeft(i)}</td><td class="l">${c?`<span class="st ${c}">${t}</span>`:`<span class="meta">${t}</span>`}</td></tr>`}).join('')
+  :'<tr><td colspan="4" class="empty">Hali yem chiqimi kiritilmagan</td></tr>';
+ $('omNote').innerHTML=bad.length?`<b class="neg">${bad.length} ta mahsulot tugagan yoki kam qoldi</b> — omborga keltirish kerak.`:R.length?'Hamma mahsulot kamida 3 kunga yetadi.':'';
+ $('omCard').hidden=false;
+}
 function trendInit(){
  const today=iso(new Date()),by={};for(const d of LD)by[d.date]=d;
  const pts=[];for(let i=29;i>=0;i--){const dt=addDays(today,-i),d=by[dt];pts.push({date:dt,d})}
@@ -519,7 +550,7 @@ async function load(){
  const from=iso(new Date(now.getFullYear(),now.getMonth()-3,1));
  try{
   const [e,l,st]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null)]);
-  E=e;LAY=l;ST=st;EFROM=from;actual();layInit();trendInit();repInit();
+  E=e;LAY=l;ST=st;EFROM=from;actual();layInit();omborInit();trendInit();repInit();
   $('err').hidden=true;
  }catch(err){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+err.message;$('err').hidden=false}
 }
