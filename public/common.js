@@ -108,7 +108,31 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600);
 }
 
+/* ---------- Tez ochilish: oxirgi javob qurilmada saqlanadi ----------
+   Koʻrish sahifalari (dashboard, ombor, joʻja) onFresh(qaytaChizish) chaqiradi: shunda sahifa oxirgi saqlangan
+   maʼlumot bilan darhol chiqadi, serverdan yangisi kelgach (oʻzgargan boʻlsa) qayta chiziladi.
+   onFresh chaqirmagan sahifalar (admin, ishchilar) har doim serverdan oladi. */
+let SWR = null;
+const onFresh = f => { let t; SWR = () => { clearTimeout(t); t = setTimeout(f, 30); }; };
+const swrGet = k => { try { return localStorage.getItem('swr:' + k); } catch (e) { return null; } };
+const swrSet = (k, v) => { try { localStorage.setItem('swr:' + k, v); } catch (e) {} };
+const swrAt = {};
+async function getJSON(url) {
+  const net = () => fetch(url, { cache: 'no-store' }).then(async r => {
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'server javob bermadi (' + r.status + '). Serverni qayta ishga tushiring.');
+    const t = await r.text(), changed = swrGet(url) !== t;
+    swrSet(url, t); swrAt[url] = Date.now();
+    return { t, changed };
+  });
+  if (!SWR) return JSON.parse((await net()).t);
+  const c = swrGet(url);
+  if (c == null) return JSON.parse((await net()).t);
+  // Yaqinda (5 soniya ichida) yangilangan boʻlsa — qayta soʻralmaydi
+  if (!(Date.now() - (swrAt[url] || 0) < 5000)) net().then(x => { if (x.changed) SWR(); }).catch(() => {});
+  return JSON.parse(c);
+}
 async function getEntries(from, to) {
+  if (SWR) return getJSON(`/api/entries?from=${from}&to=${to}`);
   const r = await fetch(`/api/entries?from=${from}&to=${to}`, { cache: 'no-store' });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'server javob bermadi (' + r.status + '). Serverni qayta ishga tushiring.');
   return r.json();
@@ -117,6 +141,7 @@ async function getEntries(from, to) {
 /* ---------- Tuxum berish foizi ---------- */
 const SEXES = 4;
 async function getLay(from, to) {
+  if (SWR) return getJSON(`/api/lay?from=${from}&to=${to}`);
   const r = await fetch(`/api/lay?from=${from}&to=${to}`, { cache: 'no-store' });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'server javob bermadi (' + r.status + '). Serverni qayta ishga tushiring.');
   return r.json();
@@ -188,6 +213,7 @@ function catBars(by, type, est = []) {
 
 /* ---------- Yem ombori ---------- */
 async function getStock() {
+  if (SWR) return getJSON('/api/stock');
   const r = await fetch('/api/stock', { cache: 'no-store' });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'server javob bermadi (' + r.status + '). Serverni qayta ishga tushiring.');
   return r.json();

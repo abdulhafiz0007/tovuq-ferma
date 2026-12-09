@@ -3,6 +3,8 @@
  color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111814;--card:#1B2620;--ink:#E8EEEA;--mut:#93A198;--line:#2B3832;--soft:#222E28;--g:#5FB88A;--y:#F0B93A;--r:#E27B66;--gbg:#1F3A2C;--rbg:#40241F;--cin:#25A072;--cout:#C77B28;--hero:#1D5139;--btn:#23704F;--shadow:none;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#111814;--card:#1B2620;--ink:#E8EEEA;--mut:#93A198;--line:#2B3832;--soft:#222E28;--g:#5FB88A;--y:#F0B93A;--r:#E27B66;--gbg:#1F3A2C;--rbg:#40241F;--cin:#25A072;--cout:#C77B28;--hero:#1D5139;--btn:#23704F;--shadow:none;color-scheme:dark}
+/* Sahifalar orasida silliq oʻtish (Chrome/Edge 126+, Safari 18.2+) */
+@view-transition{navigation:auto}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Onest,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--g)}

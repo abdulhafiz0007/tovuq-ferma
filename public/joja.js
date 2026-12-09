@@ -13,6 +13,7 @@ const jojaCat = k => (JOJA_CAT[k] || [k])[0];
 const jojaUnit = k => (JOJA_CAT[k] || [])[1] || '';
 // Kunlik oʻlim: [{date, dead}], yangi sana birinchi
 async function getJDead() {
+  if (typeof SWR !== 'undefined' && SWR) return getJSON('/api/joja/dead');
   const r = await fetch('/api/joja/dead', { cache: 'no-store' });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Server javob bermadi');
   return r.json();
@@ -23,6 +24,7 @@ function jojaFlock(L, D) {
   return { n, dead, alive: n - dead };
 }
 async function getJoja() {
+  if (typeof SWR !== 'undefined' && SWR) return getJSON('/api/joja');
   const r = await fetch('/api/joja', { cache: 'no-store' });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Server javob bermadi');
   return r.json();

@@ -150,7 +150,7 @@ function render(){
  $('iNote').innerHTML=R.length?'Jami: '+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(nm(k))+' '+fmt(v)+' kg').join(' · ')+' · summa '+fmt(R.reduce((a,r)=>a+inSum(r,ST.cfg),0))+' soʻm'+(R.some(r=>r.price==null)?'. <b>~</b> — partiya narxi yozilmagan, ombordagi joriy narx olingan.':''):'';
  renderDay();
  // Dashboarddan «Shu oy kelgan yem» bosib kelinganda — maʼlumot chiqqach shu kartaga
- if(location.hash==='#kelgan')$('kelgan').scrollIntoView();
+ if(location.hash==='#kelgan'&&!scrolled){scrolled=true;$('kelgan').scrollIntoView()}
 }
 function renderDay(){
  $('dLbl').textContent=day===today?'Bugun':dayLabel(day);
@@ -169,11 +169,13 @@ $('oRows').addEventListener('click',e=>{const r=e.target.closest('[data-d]');if(
 $('dPrev').onclick=()=>{day=addDays(day,-1);renderDay()};
 $('dNext').onclick=()=>{if(day<today){day=addDays(day,1);renderDay()}};
 
-(async()=>{
+let scrolled=false;
+async function load(){
  const d=parseISO(today);$('sub').textContent=WD[d.getDay()]+', '+dayLabel(today);
- try{ST=await getStock();ST.outs=ST.outs||[];ST.counts=ST.counts||[];render()}
+ try{ST=await getStock();ST.outs=ST.outs||[];ST.counts=ST.counts||[];render();$('err').hidden=true}
  catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
-})();
+}
+onFresh(load);load();
 </script>
 </body>
 </html>

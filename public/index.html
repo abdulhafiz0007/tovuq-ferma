@@ -592,7 +592,7 @@ async function load(){
   $('err').hidden=true;
  }catch(err){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+err.message;$('err').hidden=false}
 }
-load();setInterval(load,60000);
+onFresh(load);load();setInterval(load,60000);
 // Kirishni qayd qilish (sana, qurilma, shahar) — sahifa ochilganda bir marta
 // Oldindan yuklangan (prerender) sahifada — faqat haqiqatan ochilganda qayd qilinadi
 const logVisit=()=>{try{fetch('/api/visit',{method:'POST',keepalive:true}).catch(()=>{})}catch(e){}};

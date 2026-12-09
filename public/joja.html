@@ -103,7 +103,7 @@ async function load(){
  try{const [L,D]=await Promise.all([getJoja(),getJDead()]);render(L,D);$('err').hidden=true}
  catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
 }
-load();setInterval(load,60000);
+onFresh(load);load();setInterval(load,60000);
 </script>
 </body>
 </html>
