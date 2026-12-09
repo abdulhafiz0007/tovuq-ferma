@@ -457,9 +457,9 @@ function repInit(){
  let first=dates.length?ym(dates.reduce((a,b)=>a<b?a:b)):cur;
  RM=[];for(let m=cur;RM.length<24;m=prevYm(m)){RM.unshift(m);if(m<=first)break}
  $('rmon').innerHTML=RM.map((m,i)=>`<option value="${i}">${monthTitle(m)}${m===cur?' (davom etmoqda)':''}</option>`).reverse().join('');
- // Odatda tugagan oxirgi oy ochiladi
+ // Odatda hozirgi (davom etayotgan) oy ochiladi
  const k=RM.indexOf(keep);
- repShow(k>=0?k:Math.max(0,RM.length-2));
+ repShow(k>=0?k:RM.length-1);
 }
 async function monthEntries(m){
  if(m>=ym(EFROM))return {L:E,fx:FX};
