@@ -343,6 +343,13 @@ function layTotals(){
  const sum=c=>{const a=lin(c).map(intOrNull).filter(v=>v!=null);return a.length?fmt(a.reduce((x,v)=>x+v,0)):''};
  $('lbroken').textContent=sum('.lb');$('ldead').textContent=sum('.ld');$('ltrays').textContent=sum('.lt');
 }
+// Klitka yozilsa — yigʻilgan tuxum donasi avtomatik (klitka × 30). Dona qoʻlda boshqacha yozilgan boʻlsa, tegilmaydi.
+$('lrows').addEventListener('input',e=>{
+ const t=e.target;if(!t.classList.contains('lt'))return;
+ const eg=lin('.le')[+t.dataset.i],prev=t.dataset.prev?+t.dataset.prev:null,cur=intOrNull(t),ev=intOrNull(eg);
+ if(ev==null||(prev!=null&&ev===prev*30))setNum(eg,cur==null?null:cur*30);
+ t.dataset.prev=cur==null?'':cur;
+});
 $('lrows').addEventListener('input',layTotals);
 // Tanlangan kunning yozuvi boʻlsa oʻsha, boʻlmasa (xuddi /yigim kabi) oldingi kungi tovuqlar soni − oʻsha kungi padej
 async function loadLayDay(){
@@ -354,7 +361,7 @@ async function loadLayDay(){
  lin('.le').forEach((el,i)=>setNum(el,rec?rec.eggs[i]:null));
  lin('.lb').forEach((el,i)=>setNum(el,rec&&rec.broken?rec.broken[i]:null));
  lin('.ld').forEach((el,i)=>setNum(el,rec&&rec.dead?rec.dead[i]:null));
- lin('.lt').forEach((el,i)=>setNum(el,rec&&rec.trays?rec.trays[i]:null));
+ lin('.lt').forEach((el,i)=>{setNum(el,rec&&rec.trays?rec.trays[i]:null);el.dataset.prev=rec&&rec.trays&&rec.trays[i]!=null?rec.trays[i]:''});
  $('ldel').hidden=!rec;
  layTotals();
 }
