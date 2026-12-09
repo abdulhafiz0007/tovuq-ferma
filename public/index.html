@@ -87,10 +87,8 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 #repCard{scroll-margin-top:70px}
 /* Yem ombori qisqacha */
 .omh{font-size:14px;font-weight:700;margin:0}
-.omday{margin:0 0 10px}
-.omday .daypick b{min-width:120px;text-align:center;font-size:14px}
-#omTiles{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (max-width:600px){#omTiles{grid-template-columns:repeat(2,minmax(0,1fr))}#omTiles .tile:last-child{grid-column:1/-1}}
+#omTiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:600px){#omTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 a.tile{text-decoration:none;color:inherit;display:block}
 a.tile:hover{background:var(--line)}
 a.tile .go{margin-left:auto;font-size:15px}
@@ -222,19 +220,20 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 </section>
 
 <section class="card" id="omCard" style="margin-bottom:14px" hidden>
- <div class="ch"><h2>Yem ombori</h2><a class="btn ghost" href="/ombor" style="min-height:36px;padding:6px 12px">Batafsil →</a></div>
- <div class="ch omday">
-  <h3 class="omh" id="omOutH">Yem chiqimi</h3>
+ <div class="ch">
+  <h2>Yem chiqimi</h2>
   <div class="daypick">
    <button class="ghost" id="omPrev" aria-label="Oldingi kun">‹</button>
-   <b id="omDayL"></b>
+   <select id="omDay" aria-label="Kunni tanlash"></select>
    <button class="ghost" id="omNext" aria-label="Keyingi kun">›</button>
   </div>
  </div>
+ <p class="lnote" id="omNote" hidden></p>
  <div class="tiles" id="omTiles"></div>
  <div id="omOutD">
   <div class="scroll"><table><thead><tr><th class="l">Mahsulot</th><th>kg</th><th>Narxi</th><th>Summa, soʻm</th></tr></thead><tbody id="omOutRows"></tbody><tfoot id="omOutFoot"></tfoot></table></div>
  </div>
+ <p class="note" style="margin-top:12px"><a href="/ombor">Yem ombori boʻlimi →</a> qoldiq, tez tugaydigan mahsulotlar va kelgan yem tarixi</p>
 </section>
 
 <section class="card" id="trendCard" style="margin-bottom:14px">
@@ -464,35 +463,41 @@ function miniChart(box,pts,o){
  svg.addEventListener('mouseleave',()=>{tip.hidden=true;if(on)on.classList.remove('on')});
 }
 /* ---------- Yem ombori: eng muhimi (batafsil /ombor da) ---------- */
-// Dashboard: tanlangan kungi yem chiqimi (‹ › bilan boshqa kunlar) va shu oy kelgan yem — /ombor dagi kartaga havola
-let OMD=null;
+// Dashboard: yem chiqimi kunlar boʻyicha (tuxum yigʻimi kartasi kabi ‹ kun ›) va shu oy omborga kelgan yem (→ /ombor#kelgan)
+let OD=[],oi=-1;
 function omborInit(){
  if(!ST||!ST.cfg){$('omCard').hidden=true;return}
- const today=iso(new Date()),outs=ST.outs||[];
- // Birinchi ochilganda: bugun, kiritilmagan boʻlsa — oxirgi kiritilgan kun
- if(!OMD)OMD=outs.some(o=>o.date===today)?today:outs.map(o=>o.date).filter(d=>d<=today).sort().pop()||today;
- omShow();
+ const today=iso(new Date()),cur=OD[oi];
+ // Chiqim kiritilgan kunlar (eskidan yangiga)
+ OD=[...new Set((ST.outs||[]).map(o=>o.date).filter(d=>d<=today))].sort();
+ $('omCard').querySelector('.daypick').hidden=!OD.length;
+ $('omDay').innerHTML=OD.map((d,i)=>`<option value="${i}">${d===today?'Bugun':dayLabel(d)}</option>`).reverse().join('');
+ const keep=OD.indexOf(cur);
+ omShow(keep>=0?keep:OD.length-1);
  $('omCard').hidden=false;
 }
-function omShow(){
- const today=iso(new Date()),cfg=ST.cfg,pr=id=>(cfg.items.find(i=>i.id===id)||{}).price||0,od=OMD;
- const O=(ST.outs||[]).filter(o=>o.date===od),tk=O.reduce((a,o)=>a+outKg(o),0),ts=O.reduce((a,o)=>a+outSum(o,cfg),0);
+function omShow(i){
+ oi=i;const today=iso(new Date()),cfg=ST.cfg,pr=id=>(cfg.items.find(x=>x.id===id)||{}).price||0,od=OD[i];
+ const O=od?(ST.outs||[]).filter(o=>o.date===od):[],tk=O.reduce((a,o)=>a+outKg(o),0),ts=O.reduce((a,o)=>a+outSum(o,cfg),0);
  const mk=ym(today),R=(ST.recs||[]).filter(r=>ym(r.date)===mk&&r.date<=today);
  const rkg=R.reduce((a,r)=>a+r.kg,0),rsum=R.reduce((a,r)=>a+inSum(r,cfg),0),est=R.some(r=>r.price==null);
- $('omDayL').textContent=od===today?'Bugun':dayLabel(od);
- $('omNext').disabled=od>=today;
- $('omOutH').textContent=(od===today?'Bugungi':dayLabel(od))+' yem chiqimi';
+ if(od){$('omDay').value=i;$('omPrev').disabled=i<=0;$('omNext').disabled=i>=OD.length-1}
+ $('omNote').hidden=!(od&&i===OD.length-1&&od!==today);
+ $('omNote').textContent=od?`Bugungi yem chiqimi hali kiritilmagan — oxirgi kiritilgan kun: ${dayFull(od)}`:'';
+ const link=(l,v)=>`<a class="tile" href="/ombor#kelgan" title="Omborga kelgan yem — batafsil"><span>${l} <span class="go">→</span></span><b>${v}</b></a>`;
  $('omTiles').innerHTML=
-  tile('Chiqarildi',O.length?fmt(tk)+'<small>kg</small>':'<small style="margin:0">kiritilmagan</small>')+
-  tile('Qiymati',O.length?short(ts)+'<small>soʻm</small>':'—','hl')+
-  `<a class="tile" href="/ombor#kelgan" title="Omborga kelgan yem — batafsil"><span>Shu oy omborga kelgan yem <span class="go">→</span></span><b>${fmt(rkg)}<small>kg</small><small>· ${est?'~':''}${short(rsum)} soʻm</small></b></a>`;
+  tile('Chiqarilgan yem',O.length?fmt(tk)+'<small>kg</small>':'<small style="margin:0">kiritilmagan</small>')+
+  tile('Chiqarilgan yem qiymati',O.length?short(ts)+'<small>soʻm</small>':'—','hl')+
+  link('Shu oy kelgan yem',fmt(rkg)+'<small>kg</small>')+
+  link('Kelgan yem summasi',(est?'~':'')+short(rsum)+'<small>soʻm</small>');
  $('omOutD').hidden=!O.length;
  $('omOutRows').innerHTML=O.map(o=>(O.length>1?`<tr class="grp"><td class="l">${GRP[o.grp]}ga</td><td>${fmt(outKg(o))}</td><td></td><td>${fmt(outSum(o,cfg))}</td></tr>`:'')+
-  stockItems(cfg).filter(i=>o.items[i.id]).map(i=>`<tr><td class="l">${esc(i.name)}</td><td>${fq(o.items[i.id])}</td><td>${fmt(pr(i.id))}</td><td>${fmt(o.items[i.id]*pr(i.id))}</td></tr>`).join('')).join('');
+  stockItems(cfg).filter(x=>o.items[x.id]).map(x=>`<tr><td class="l">${esc(x.name)}</td><td>${fq(o.items[x.id])}</td><td>${fmt(pr(x.id))}</td><td>${fmt(o.items[x.id]*pr(x.id))}</td></tr>`).join('')).join('');
  $('omOutFoot').innerHTML=O.length?`<tr><td class="l">Jami</td><td>${fmt(tk)}</td><td>${tk?fmt(ts/tk)+'<span style="display:block;font-size:11px;font-weight:500;color:var(--mut)">oʻrtacha, 1 kg</span>':''}</td><td>${fmt(ts)}</td></tr>`:'';
 }
-$('omPrev').onclick=()=>{if(OMD){OMD=addDays(OMD,-1);omShow()}};
-$('omNext').onclick=()=>{if(OMD&&OMD<iso(new Date())){OMD=addDays(OMD,1);omShow()}};
+$('omDay').onchange=()=>omShow(+$('omDay').value);
+$('omPrev').onclick=()=>oi>0&&omShow(oi-1);
+$('omNext').onclick=()=>oi<OD.length-1&&omShow(oi+1);
 function trendInit(){
  const today=iso(new Date()),by={};for(const d of LD)by[d.date]=d;
  const pts=[];for(let i=29;i>=0;i--){const dt=addDays(today,-i),d=by[dt];pts.push({date:dt,d})}
