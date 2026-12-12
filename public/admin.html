@@ -92,31 +92,6 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
     <p class="note" id="dcount"></p>
    </div>
   </div>
-
-  <!-- ===== Tuxum yigʻimi ===== -->
-  <div class="grid g32">
-   <form class="card" id="lform2" autocomplete="off">
-    <div class="ch"><h2>Tuxum yigʻimi</h2><input id="ldate" type="date" required style="width:auto" aria-label="Sana"></div>
-    <div class="scroll"><table class="lay">
-     <thead><tr><th class="l">Sex</th><th>Tovuqlar soni</th><th>Yigʻilgan tuxum, dona</th><th>Siniq, klitka</th><th>Padej</th><th>Klitka</th><th>Tuxum berish</th></tr></thead>
-     <tbody id="lrows"></tbody>
-     <tfoot><tr><td class="l">Jami</td><td id="lhens"></td><td id="leggs"></td><td id="lbroken"></td><td id="ldead"></td><td id="ltrays"></td><td id="lpct"></td></tr></tfoot>
-    </table></div>
-    <div class="actions">
-     <button>Saqlash</button>
-     <button type="button" class="ghost" id="ldel" hidden>Shu kunni oʻchirish</button>
-     <span class="note" id="lmsg" style="margin:0" role="status"></span>
-    </div>
-    <p class="note">Tuxum yigʻuvchilar uchun alohida sahifa: <a href="/yigim" target="_blank">/yigim</a> (faqat shu maʼlumotlarni kiritadi). Tovuq yoʻq sexni 0 qoldiring. Tovuqlar soni oʻzgarsa (oʻlim, yangi tovuq), shu yerda yangilang — u keyingi kunlarga ham oʻtadi.</p>
-   </form>
-   <div class="card">
-    <div class="ch"><h2>Oxirgi 14 kun</h2></div>
-    <div class="scroll"><table>
-     <thead><tr><th class="l">Sana</th><th>Tuxum, dona</th><th>Foiz</th></tr></thead>
-     <tbody id="lhist"></tbody>
-    </table></div>
-   </div>
-  </div>
  </div>
 
  <!-- ===== Tuxum narxi va toʻlovlar ===== -->
@@ -369,72 +344,6 @@ $('csv').onclick=()=>{
  a.download='ferma-'+$('vmonth').value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 
-/* ---------- Tuxum yigʻimi ---------- */
-let LY={hens:[],recs:[]};
-const LI=[...Array(SEXES)].map((_,i)=>i);
-$('lrows').innerHTML=LI.map(i=>`<tr><td class="l">${i+1}-sex</td><td><input class="lh" data-i="${i}" inputmode="numeric" aria-label="${i+1}-sex tovuqlar soni"></td><td><input class="le" data-i="${i}" inputmode="numeric" aria-label="${i+1}-sex yigʻilgan tuxum"></td><td><input class="lb" data-i="${i}" inputmode="numeric" aria-label="${i+1}-sex siniq tuxum"></td><td><input class="ld" data-i="${i}" inputmode="numeric" aria-label="${i+1}-sex padej"></td><td><input class="lt" data-i="${i}" inputmode="numeric" aria-label="${i+1}-sex chiqqan klitka"></td><td class="lp" data-i="${i}"></td></tr>`).join('');
-const lin=c=>[...$('lrows').querySelectorAll(c)];
-lin('input').forEach(numInput);
-const intOrNull=el=>{const v=num(el);return Number.isFinite(v)?Math.round(v):null};
-function layTotals(){
- const h=lin('.lh').map(intOrNull),e=lin('.le').map(intOrNull);
- const d=layDay({hens:h.map(v=>v||0),eggs:e});
- lin('.lp').forEach((td,i)=>{td.textContent=e[i]!=null&&h[i]?pctStr(e[i]/h[i]*100):''});
- $('lhens').textContent=fmt(h.reduce((a,v)=>a+(v||0),0));
- $('leggs').textContent=d.eggs?fmt(d.eggs)+' · '+fq(d.eggs/30)+' klitka':'';
- $('lpct').textContent=d.hens?pctStr(d.pct):'';
- const sum=c=>{const a=lin(c).map(intOrNull).filter(v=>v!=null);return a.length?fmt(a.reduce((x,v)=>x+v,0)):''};
- $('lbroken').textContent=sum('.lb');$('ldead').textContent=sum('.ld');$('ltrays').textContent=sum('.lt');
-}
-// Klitka yozilsa — yigʻilgan tuxum donasi avtomatik (klitka × 30). Dona qoʻlda boshqacha yozilgan boʻlsa, tegilmaydi.
-$('lrows').addEventListener('input',e=>{
- const t=e.target;if(!t.classList.contains('lt'))return;
- const eg=lin('.le')[+t.dataset.i],prev=t.dataset.prev?+t.dataset.prev:null,cur=intOrNull(t),ev=intOrNull(eg);
- if(ev==null||(prev!=null&&ev===prev*30))setNum(eg,cur==null?null:cur*30);
- t.dataset.prev=cur==null?'':cur;
-});
-$('lrows').addEventListener('input',layTotals);
-// Tanlangan kunning yozuvi boʻlsa oʻsha, boʻlmasa (xuddi /yigim kabi) oldingi kungi tovuqlar soni − oʻsha kungi padej
-async function loadLayDay(){
- const d=$('ldate').value||today;$('lmsg').textContent='';
- let r;try{r=await getLay(addDays(d,-60),d)}catch(e){$('lmsg').textContent=e.message;return}
- const rec=r.recs.find(x=>x.date===d);
- const prevHens=i=>{const p=r.recs.filter(x=>x.date<d&&x.hens[i]).pop();return p?p.hens[i]-(p.dead&&p.dead[i]||0):r.hens[i]};
- lin('.lh').forEach((el,i)=>setNum(el,(rec?rec.hens[i]:prevHens(i))||0));
- lin('.le').forEach((el,i)=>setNum(el,rec?rec.eggs[i]:null));
- lin('.lb').forEach((el,i)=>setNum(el,rec&&rec.broken?rec.broken[i]:null));
- lin('.ld').forEach((el,i)=>setNum(el,rec&&rec.dead?rec.dead[i]:null));
- lin('.lt').forEach((el,i)=>{setNum(el,rec&&rec.trays?rec.trays[i]:null);el.dataset.prev=rec&&rec.trays&&rec.trays[i]!=null?rec.trays[i]:''});
- $('ldel').hidden=!rec;
- layTotals();
-}
-async function loadLayHist(){
- try{LY=await getLay(addDays(today,-13),today)}catch(e){$('lhist').innerHTML=`<tr><td colspan="3" class="empty neg">${esc(e.message)}</td></tr>`;return}
- const rows=LY.recs.map(layDay).filter(d=>d.hens).reverse();
- $('lhist').innerHTML=rows.length?rows.map(d=>`<tr><td class="l">${dayLabel(d.date)}</td><td>${fmt(d.eggs)}</td><td>${pctStr(d.pct)}</td></tr>`).join('')
-  :'<tr><td colspan="3" class="empty">Hali kiritilmagan</td></tr>';
-}
-$('ldate').onchange=loadLayDay;
-$('lform2').onsubmit=async ev=>{
- ev.preventDefault();$('lmsg').textContent='';
- const hens=lin('.lh').map(intOrNull),eggs=lin('.le').map(intOrNull),broken=lin('.lb').map(intOrNull),dead=lin('.ld').map(intOrNull),trays=lin('.lt').map(intOrNull);
- if(eggs.every(v=>v==null)){$('lmsg').textContent='Tuxum sonini kiriting';lin('.le')[2].focus();return}
- const r=await fetch('/api/lay/'+$('ldate').value,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({hens,eggs,broken,dead,trays})});
- if(r.status===401){location.reload();return}
- const j=await r.json().catch(()=>({}));
- if(!r.ok){$('lmsg').textContent=j.error||'Saqlab boʻlmadi ('+r.status+')';return}
- toast(dayLabel(j.date)+': tuxum berish '+pctStr(layDay(j).pct));
- $('ldel').hidden=false;loadLayHist();
-};
-$('ldel').onclick=async()=>{
- const d=$('ldate').value;
- if(!confirm(dayLabel(d)+' kungi tuxum yigʻimi oʻchirilsinmi?'))return;
- const r=await fetch('/api/lay/'+d,{method:'DELETE'});
- if(r.status===401){location.reload();return}
- if(!r.ok){toast('Oʻchirib boʻlmadi');return}
- toast('Oʻchirildi');loadLayDay();loadLayHist();
-};
-
 /* ---------- Tuxum narxi, toʻlovlar, hamkorlar ---------- */
 let CTS={contacts:[],pays:[]},EP=[],SCFG=null;
 async function aapi(url,method,body){
@@ -459,7 +368,7 @@ function renderEP(){
  const P=[...EP].sort((a,b)=>b.date.localeCompare(a.date)),cur=P.find(p=>p.date<=today);
  $('epNow').textContent=cur?'hozir: '+fmt(cur.price)+' soʻm':'narx qoʻyilmagan';
  $('epRows').innerHTML=P.length?P.map(p=>`<tr><td class="l">${dayLabel(p.date)}</td><td>${fmt(p.price)}</td><td><button type="button" class="ico del" data-epd="${p.date}" title="Oʻchirish" aria-label="Oʻchirish">✕</button></td></tr>`).join('')
-  :'<tr><td colspan="3" class="empty">Hali narx qoʻyilmagan — yigʻimdagi sotuvlar oxirgi qoʻlda kiritilgan tuxum narxi bilan hisoblanadi</td></tr>';
+  :'<tr><td colspan="3" class="empty" style="white-space:normal">Hali narx qoʻyilmagan — yigʻimdagi sotuvlar oxirgi qoʻlda kiritilgan tuxum narxi bilan hisoblanadi</td></tr>';
 }
 $('epForm').onsubmit=async ev=>{
  ev.preventDefault();$('epMsg').textContent='';
@@ -551,7 +460,6 @@ function show(){
  $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
  resetForm();$('vmonth').value=today.slice(0,7);loadMonth();loadMoney();
  $('epDate').value=$('payDate').value=today;
- $('ldate').value=today;loadLayDay();loadLayHist();
  loadVisits();
 }
 async function init(){

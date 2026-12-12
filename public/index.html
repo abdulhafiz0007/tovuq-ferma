@@ -85,6 +85,13 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 
 /* Oylik hisobot */
 #repCard{scroll-margin-top:70px}
+/* Tuxum: kimga ketdi */
+.lsale{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.lsale h3{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 6px;text-transform:uppercase;letter-spacing:.03em}
+.lsale .ls{display:flex;flex-wrap:wrap;gap:8px}
+.lsale .ls span{background:var(--soft);border-radius:8px;padding:6px 10px;font-size:14px}
+.lsale .ls b{font-variant-numeric:tabular-nums;margin-left:4px}
+.lsale .ls .t{background:var(--gbg)}
 /* Qarzlar */
 .qh{font-size:13px;font-weight:600;color:var(--mut);margin:4px 0 4px;text-transform:uppercase;letter-spacing:.03em}
 .qr{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px;color:inherit;text-decoration:none}
@@ -222,6 +229,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  </div>
  <p class="lnote" id="lnote" hidden></p>
  <div class="tiles" id="ltiles" style="margin-bottom:0"><div class="empty wide">Yuklanmoqda…</div></div>
+ <div class="lsale" id="lsale" hidden></div>
 </section>
 
 <section class="card" id="omCard" style="margin-bottom:14px" hidden>
@@ -295,7 +303,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 
 <script src="common.js"></script>
 <script>
-let E=[],LAY=null,FX=null,ST=null,CT=null,EFROM='',SD='';
+let E=[],LAY=null,FX=null,ST=null,CT=null,SALES=[],EFROM='',SD='';
 function setDate(){const d=new Date();$('date').textContent=`${d.getDate()}-${MO[d.getMonth()]}, ${WD[d.getDay()]}`}
 setDate();setInterval(setDate,60000);
 const U='<small>soʻm</small>';
@@ -434,6 +442,12 @@ function layShow(i){
   tile('Siniq tuxum',nf(d.broken,'klitka'))+
   tile('Chiqqan klitka',(d.trays!=null?fmt(d.trays):fq(d.eggs/30))+'<small>klitka</small>')+
   tile('Tuxum berish',pctStr(d.pct),'hl');
+ // Yigʻim sahifasida kiritilgan: shu kuni kimga necha klitka ketdi
+ const sl=SALES.find(x=>x.date===d.date),it=sl?Object.entries(sl.items).sort((a,b)=>b[1]-a[1]):[];
+ const trays=d.trays!=null?d.trays:Math.floor(d.eggs/30),sold=it.reduce((a,[,v])=>a+v,0);
+ const cn=id=>((CT&&CT.contacts.find(c=>c.id===id))||{}).name||id;
+ $('lsale').hidden=!it.length;
+ $('lsale').innerHTML=it.length?`<h3>Kimga ketdi</h3><div class="ls">${it.map(([k,v])=>`<span>${esc(cn(k))}<b>${fmt(v)}</b></span>`).join('')}<span class="t">Jami ketdi<b>${fmt(sold)}</b></span><span>Qoldi<b class="${trays-sold<0?'neg':''}">${fmt(trays-sold)}</b></span></div>`:'';
 }
 $('lday').onchange=()=>layShow(+$('lday').value);
 $('lprev').onclick=()=>li>0&&layShow(li-1);
@@ -612,8 +626,8 @@ async function load(){
  // 3 oy oldindan: oʻtgan oy ish haqi keyingi oyda toʻlanishi va taxminiy summa uchun
  const from=iso(new Date(now.getFullYear(),now.getMonth()-3,1));
  try{
-  const [e,l,st,ct]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null),getContacts().catch(()=>null)]);
-  E=e;LAY=l;ST=st;CT=ct;EFROM=from;actual();layInit();omborInit();qarzInit();trendInit();repInit();
+  const [e,l,st,ct,sa]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null),getContacts().catch(()=>null),getJSON(`/api/sales?from=${addDays(today,-60)}&to=${today}`).catch(()=>null)]);
+  E=e;LAY=l;ST=st;CT=ct;SALES=(sa&&sa.sales)||[];EFROM=from;actual();layInit();omborInit();qarzInit();trendInit();repInit();
   $('err').hidden=true;
  }catch(err){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+err.message;$('err').hidden=false}
 }
