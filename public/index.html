@@ -85,6 +85,11 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 
 /* Oylik hisobot */
 #repCard{scroll-margin-top:70px}
+/* Qarzlar */
+.qh{font-size:13px;font-weight:600;color:var(--mut);margin:4px 0 4px;text-transform:uppercase;letter-spacing:.03em}
+.qr{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px;color:inherit;text-decoration:none}
+.qr:hover{background:var(--soft)}
+.qr b{font-variant-numeric:tabular-nums;white-space:nowrap}
 /* Yem ombori qisqacha */
 .omh{font-size:14px;font-weight:700;margin:0}
 #omTiles{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -179,7 +184,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 }
 </style>
 <!-- Tez oʻtish: Ombor va Joʻja sahifalari oldindan yuklab qoʻyiladi (Chrome/Edge), bosilganda darhol ochiladi -->
-<script type="speculationrules">{"prerender":[{"urls":["/ombor","/joja"],"eagerness":"eager"}]}</script>
+<script type="speculationrules">{"prerender":[{"urls":["/ombor","/joja"],"eagerness":"eager"},{"urls":["/hamkorlar"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
 <header class="top">
@@ -236,6 +241,15 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  <p class="note" style="margin-top:12px"><a href="/ombor">Yem ombori boʻlimi →</a> qoldiq, tez tugaydigan mahsulotlar va kelgan yem tarixi</p>
 </section>
 
+<section class="card" id="qCard" style="margin-bottom:14px" hidden>
+ <div class="ch"><h2>Qarzlar</h2><a class="btn ghost" href="/hamkorlar" style="min-height:36px;padding:6px 12px">Batafsil →</a></div>
+ <div class="tiles" id="qTiles" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+ <div class="grid g2" style="margin:0">
+  <div><h3 class="qh">Yem yetkazuvchilarga</h3><div id="qSup"></div></div>
+  <div><h3 class="qh">Tuxum xaridorlari</h3><div id="qBuy"></div></div>
+ </div>
+</section>
+
 <section class="card" id="trendCard" style="margin-bottom:14px">
  <div class="ch"><h2>Oxirgi 30 kun: tuxum berish va oʻlim</h2></div>
  <div class="grid g2 trend">
@@ -281,7 +295,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 
 <script src="common.js"></script>
 <script>
-let E=[],LAY=null,FX=null,ST=null,EFROM='',SD='';
+let E=[],LAY=null,FX=null,ST=null,CT=null,EFROM='',SD='';
 function setDate(){const d=new Date();$('date').textContent=`${d.getDate()}-${MO[d.getMonth()]}, ${WD[d.getDay()]}`}
 setDate();setInterval(setDate,60000);
 const U='<small>soʻm</small>';
@@ -498,6 +512,17 @@ function omShow(i){
 $('omDay').onchange=()=>omShow(+$('omDay').value);
 $('omPrev').onclick=()=>oi>0&&omShow(oi-1);
 $('omNext').onclick=()=>oi<OD.length-1&&omShow(oi+1);
+/* ---------- Qarzlar: yetkazuvchilarga va xaridorlardan (batafsil /hamkorlar da) ---------- */
+function qarzInit(){
+ if(!CT||!ST||!CT.contacts.length){$('qCard').hidden=true;return}
+ const all=CT.contacts.map(c=>({c,l:ledger(c,E,ST.recs,CT.pays,ST.cfg)}));
+ const part=k=>all.filter(x=>x.c.kind===k).sort((a,b)=>b.l.debt-a.l.debt),S=part('supplier'),B=part('buyer');
+ const sum=A=>A.reduce((a,x)=>a+x.l.debt,0),owe=sum(S),due=sum(B);
+ $('qTiles').innerHTML=tile('Bizning qarzimiz — yetkazuvchilarga',short(owe)+'<small>soʻm</small>',owe>0?'bad':'')+tile('Xaridorlar bizga qarz',short(due)+'<small>soʻm</small>',due>0?'':'hl');
+ const list=A=>A.length?A.map(({c,l})=>`<a class="qr" href="/hamkorlar?id=${c.id}"><span>${esc(c.name)}</span><b class="${l.debt>0?'neg':''}">${l.debt?fmt(l.debt):'—'}</b></a>`).join(''):'<div class="empty" style="padding:12px">Qoʻshilmagan</div>';
+ $('qSup').innerHTML=list(S);$('qBuy').innerHTML=list(B);
+ $('qCard').hidden=false;
+}
 function trendInit(){
  const today=iso(new Date()),by={};for(const d of LD)by[d.date]=d;
  const pts=[];for(let i=29;i>=0;i--){const dt=addDays(today,-i),d=by[dt];pts.push({date:dt,d})}
@@ -587,8 +612,8 @@ async function load(){
  // 3 oy oldindan: oʻtgan oy ish haqi keyingi oyda toʻlanishi va taxminiy summa uchun
  const from=iso(new Date(now.getFullYear(),now.getMonth()-3,1));
  try{
-  const [e,l,st]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null)]);
-  E=e;LAY=l;ST=st;EFROM=from;actual();layInit();omborInit();trendInit();repInit();
+  const [e,l,st,ct]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null),getContacts().catch(()=>null)]);
+  E=e;LAY=l;ST=st;CT=ct;EFROM=from;actual();layInit();omborInit();qarzInit();trendInit();repInit();
   $('err').hidden=true;
  }catch(err){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+err.message;$('err').hidden=false}
 }

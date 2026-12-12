@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4A4E7A">
+<meta name="robots" content="noindex">
+<title>Hamkorlar va qarzlar</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+:root{--hero:#4A4E7A}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hero:#33365A}}
+:root[data-theme="dark"]{--hero:#33365A}
+.brand i{background:var(--hero)}
+.err{background:var(--rbg);color:var(--r);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.hero .side b{white-space:nowrap}
+.tabs{display:flex;margin-bottom:14px}
+.tabs button{flex:1;justify-content:center;min-height:42px;font-size:15px}
+tr.pick{cursor:pointer}
+tr.pick:hover td{background:var(--soft)}
+tr.sel td{background:var(--gbg)}
+tfoot td{font-weight:700;border-bottom:0}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+.tile{background:var(--soft);border-radius:10px;padding:11px 13px;min-width:0}
+.tile span{font-size:12px;color:var(--mut)}
+.tile b{display:block;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.bad b{color:var(--r)}.tile.ok b{color:var(--g)}
+@media (max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.dsk{display:none}}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;margin-top:10px}
+.f2 .wide{grid-column:1/-1}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.chk label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink)}
+.chk input{width:auto;min-height:0}
+.adm{background:var(--soft);border-radius:10px;padding:12px;margin-top:12px}
+.adm h3{font-size:14px;margin:0}
+td.items{white-space:normal;color:var(--mut);font-size:13px;text-align:left;min-width:140px}
+</style>
+<script type="speculationrules">{"prerender":[{"urls":["/"],"eagerness":"moderate"}]}</script>
+</head>
+<body>
+<header class="top">
+ <div class="in">
+  <div class="brand"><i aria-hidden="true">⇄</i><div>Hamkorlar va qarzlar<small id="sub">Yem yetkazuvchilar va tuxum xaridorlari</small></div></div>
+  <a class="btn ghost" href="/">← Dashboard</a>
+ </div>
+</header>
+<main>
+<div class="err" id="err" role="alert" hidden></div>
+
+<section class="hero">
+ <div><small>Bizning qarzimiz — yetkazuvchilarga</small><div class="big" id="hOwe">—</div></div>
+ <div class="side">
+  <div><small>Xaridorlar bizga qarz</small><b id="hDue">—</b></div>
+  <div><small>Shu oy yetkazuvchilarga toʻlandi</small><b id="hPaid">—</b></div>
+ </div>
+</section>
+
+<div class="seg tabs" role="group" aria-label="Boʻlim">
+ <button type="button" data-k="supplier" aria-pressed="true">Yem yetkazuvchilar</button>
+ <button type="button" data-k="buyer" aria-pressed="false">Tuxum xaridorlari</button>
+</div>
+
+<section class="card" style="margin-bottom:14px">
+ <div class="ch"><h2 id="lTitle">Yem yetkazuvchilar</h2><button class="ghost" id="addBtn" hidden>＋ Qoʻshish</button></div>
+ <div class="scroll"><table>
+  <thead id="lHead"></thead><tbody id="lRows"><tr><td class="empty">Yuklanmoqda…</td></tr></tbody><tfoot id="lFoot"></tfoot>
+ </table></div>
+ <p class="note" id="lNote"></p>
+ <form class="adm" id="cForm" autocomplete="off" hidden>
+  <h3 id="cfTitle">Yangi</h3>
+  <div class="f2">
+   <div><label for="cName">Ismi *</label><input id="cName" maxlength="60" required></div>
+   <div><label for="cPhone">Telefon</label><input id="cPhone" maxlength="40" inputmode="tel"></div>
+   <div id="cDaysBox"><label for="cDays">Haftada necha kunlik oladi</label><input id="cDays" inputmode="numeric" placeholder="0–7"></div>
+   <div><label for="cOpen" id="cOpenL">Boshlangʻich qarz, soʻm</label><input id="cOpen" inputmode="decimal" placeholder="0"></div>
+   <div><label for="cOpenDate">… shu sana ertalab holatiga</label><input id="cOpenDate" type="date"></div>
+   <div class="wide"><label for="cNote">Izoh</label><input id="cNote" maxlength="200" placeholder="masalan: shahar, kelishuv"></div>
+   <div class="wide" id="cItemsBox"><label>Nima yetkazadi</label><div class="chk" id="cItems"></div></div>
+  </div>
+  <div class="actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center">
+   <button>Saqlash</button><button type="button" class="ghost" id="cCancel">Bekor qilish</button><button type="button" class="ghost" id="cDel" hidden>Oʻchirish</button>
+   <span class="note neg" id="cMsg" style="margin:0"></span>
+  </div>
+ </form>
+</section>
+
+<section class="card" id="dCard" hidden>
+ <div class="ch"><h2 id="dName"></h2><div style="display:flex;gap:8px"><button class="ghost" id="editBtn" hidden>✎ Tahrirlash</button></div></div>
+ <p class="note" id="dInfo" style="margin:0"></p>
+ <div class="tiles" id="dTiles"></div>
+ <form class="adm" id="pForm" autocomplete="off" hidden>
+  <h3 id="pfTitle">Toʻlov</h3>
+  <div class="f2">
+   <div><label for="pDate">Sana</label><input id="pDate" type="date" required></div>
+   <div><label for="pAmt">Summa, soʻm *</label><input id="pAmt" inputmode="decimal" required placeholder="masalan: 50 000 000"></div>
+   <div><label for="pNote">Izoh</label><input id="pNote" maxlength="200" placeholder="naqd / karta / kim orqali"></div>
+   <div><button style="width:100%;justify-content:center">Qoʻshish</button></div>
+  </div>
+  <p class="note neg" id="pMsg"></p>
+ </form>
+ <h3 style="font-size:14px;margin:16px 0 6px">Harakatlar</h3>
+ <div class="scroll" style="max-height:560px"><table>
+  <thead><tr><th class="l">Sana</th><th class="l">Nima</th><th class="dsk">Miqdor</th><th class="dsk">Narxi</th><th>Summa, soʻm</th><th>Qarz qoldigʻi</th><th id="hDelCol" style="width:36px" hidden></th></tr></thead>
+  <tbody id="dRows"></tbody>
+ </table></div>
+ <p class="note" id="dNote"></p>
+</section>
+</main>
+
+<script src="/common.js"></script>
+<script>
+const today=iso(new Date());
+let CT=null,ST=null,EN=[],kind='supplier',sel=null,admin=false,editId=null;
+const num=el=>{const v=parseFloat(el.value.replace(/\s/g,'').replace(',','.'));return Number.isFinite(v)?v:NaN};
+function numInput(el){
+ el.addEventListener('input',()=>{
+  const pos=el.selectionStart,before=el.value.slice(0,pos).replace(/[^\d.,-]/g,'').length;
+  const neg=el.value.trim().startsWith('-');
+  const [i,...d]=el.value.replace(/[^\d.,]/g,'').replace(/,/g,'.').split('.');
+  const v=(neg?'-':'')+(i||'').replace(/\B(?=(\d{3})+(?!\d))/g,' ')+(d.length?'.'+d.join(''):'');
+  el.value=v;
+  let c=0,p=0;while(p<v.length&&c<before){if(v[p]!==' ')c++;p++}
+  if(document.activeElement===el)el.setSelectionRange(p,p);
+ });
+}
+['cOpen','pAmt','cDays'].forEach(id=>numInput($(id)));
+const LBL={supplier:{one:'yetkazuvchi',got:'Keltirgan',debt:'Bizning qarzimiz',open:'Boshlangʻich qarzimiz, soʻm'},buyer:{one:'xaridor',got:'Olgan tuxum',debt:'Uning qarzi',open:'Boshlangʻich qarzi, soʻm'}};
+const itemName=id=>((ST&&ST.cfg.items.find(i=>i.id===id))||{}).name||id;
+const L=c=>ledger(c,EN,ST?ST.recs:[],CT.pays,ST?ST.cfg:{items:[]});
+// Maʼlumot oʻzgartirilgach — qurilmadagi nusxa oʻchiriladi, serverdan yangisi olinadi
+const bust=()=>{try{for(const k of Object.keys(localStorage))if(k.startsWith('swr:'))localStorage.removeItem(k)}catch(e){}};
+async function api(url,method,body){
+ const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+ if(r.status===401)throw new Error('Admin sifatida kiring (/admin)');
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error||'Server javob bermadi ('+r.status+')');
+ return j;
+}
+
+function render(){
+ const all=CT.contacts.map(c=>({c,l:L(c)}));
+ const owe=all.filter(x=>x.c.kind==='supplier').reduce((a,x)=>a+x.l.debt,0),due=all.filter(x=>x.c.kind==='buyer').reduce((a,x)=>a+x.l.debt,0);
+ const mk=today.slice(0,7),sids=new Set(CT.contacts.filter(c=>c.kind==='supplier').map(c=>c.id));
+ const paidM=CT.pays.filter(p=>sids.has(p.contact)&&p.date.slice(0,7)===mk).reduce((a,p)=>a+p.amount,0);
+ $('hOwe').textContent=money(owe);$('hDue').textContent=money(due);$('hPaid').textContent=money(paidM);
+ const S=kind==='supplier',lb=LBL[kind],R=all.filter(x=>x.c.kind===kind).sort((a,b)=>b.l.debt-a.l.debt||a.c.name.localeCompare(b.c.name));
+ $('lTitle').textContent=S?'Yem yetkazuvchilar':'Tuxum xaridorlari';
+ $('addBtn').hidden=!admin;$('addBtn').textContent='＋ Yangi '+lb.one;
+ $('lHead').innerHTML=`<tr><th class="l">Ismi</th><th class="l dsk">${S?'Nima yetkazadi':'Haftada'}</th><th>${lb.got}</th><th>Toʻlangan</th><th>${lb.debt}</th></tr>`;
+ $('lRows').innerHTML=R.length?R.map(({c,l})=>`<tr class="pick${sel===c.id?' sel':''}" data-id="${c.id}"><td class="l"><b>${esc(c.name)}</b>${c.note?`<span style="display:block;font-size:12px;color:var(--mut)">${esc(c.note)}</span>`:''}</td><td class="items dsk">${S?esc((c.items||[]).map(itemName).join(', ')||'—'):(c.days?c.days+' kunlik':'—')}</td><td>${l.got?fmt(l.got):'—'}</td><td>${l.paid?fmt(l.paid):'—'}</td><td class="${l.debt>0?'neg':''}"><b>${fmt(l.debt)}</b></td></tr>`).join('')
+  :`<tr><td colspan="5" class="empty">Hali ${lb.one} qoʻshilmagan</td></tr>`;
+ const s=f=>R.reduce((a,x)=>a+x.l[f],0);
+ $('lFoot').innerHTML=R.length?`<tr><td class="l">Jami</td><td class="dsk"></td><td>${fmt(s('got'))}</td><td>${fmt(s('paid'))}</td><td>${fmt(s('debt'))}</td></tr>`:'';
+ const od=[...new Set(R.map(x=>x.c.openDate))];
+ $('lNote').innerHTML=`Qarz = boshlangʻich qarz (${od.map(dayLabel).join(', ')||'—'} holatiga) + shundan keyin ${S?'kelgan yem (kg × partiya narxi)':'sotilgan tuxum'} − toʻlovlar. Qatorni bossangiz, barcha harakatlari chiqadi.`+
+  (S&&R.some(x=>x.l.est)?' <b>~</b> — partiya narxi kiritilmagan, ombordagi joriy narx olingan.':'');
+ renderDetail();
+}
+function renderDetail(){
+ const c=sel&&CT.contacts.find(x=>x.id===sel);
+ $('dCard').hidden=!c;if(!c)return;
+ const S=c.kind==='supplier',lb=LBL[c.kind],l=L(c);
+ $('dName').textContent=c.name;
+ $('dInfo').innerHTML=[c.phone&&`📞 <a href="tel:${esc(c.phone.replace(/\s/g,''))}">${esc(c.phone)}</a>`,c.note&&esc(c.note),S?(c.items||[]).length&&'Yetkazadi: '+esc(c.items.map(itemName).join(', ')):c.days&&`Haftada ${c.days} kunlik tuxum oladi`].filter(Boolean).join(' · ');
+ $('dTiles').innerHTML=`<div class="tile"><span>${S?'Keltirgan yemi':'Olgan tuxumi'} (${dayLabel(c.openDate)} dan)</span><b>${fmt(l.got)}</b></div><div class="tile ok"><span>${S?'Biz toʻladik':'U toʻladi'}</span><b>${fmt(l.paid)}</b></div><div class="tile ${l.debt>0?'bad':''}"><span>${lb.debt}</span><b>${fmt(l.debt)}</b></div>`;
+ $('editBtn').hidden=!admin;$('pForm').hidden=!admin;$('hDelCol').hidden=!admin;
+ $('pfTitle').textContent=S?`${c.name}ga toʻlov (biz berdik)`:`${c.name}dan pul olindi`;
+ const rows=[{date:c.openDate,name:'Boshlangʻich qarz',amount:null,bal:c.open||0},...l.rows].reverse();
+ $('dRows').innerHTML=rows.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(r.name)}${r.note?`<span style="display:block;font-size:12px;color:var(--mut);white-space:normal">${esc(r.note)}</span>`:''}</td><td class="dsk">${r.qty?fq(r.qty)+' '+esc(r.unit||''):''}</td><td class="dsk">${r.price?(r.est?'<span class="meta">~</span>':'')+fmt(r.price):''}</td><td class="${r.t==='pay'?'pos':''}">${r.amount==null?'':(r.amount<0?'−':'+')+fmt(Math.abs(r.amount))}</td><td><b class="${r.bal>0?'neg':''}">${fmt(r.bal)}</b></td>${admin?`<td>${r.t==='pay'?`<button class="ico del" data-pd="${r.id}" title="Toʻlovni oʻchirish" aria-label="Toʻlovni oʻchirish">✕</button>`:''}</td>`:''}</tr>`).join('');
+ $('dNote').innerHTML=S?'Yangi kelgan yem (yetkazuvchisi tanlangan) omborga kiritilganda bu yerga oʻzi tushadi: <a href="/ombor/admin">/ombor/admin</a>.':'Tuxum sotuvi admin panelda «Xaridor» tanlab kiritilganda bu yerga oʻzi tushadi: <a href="/admin">/admin</a>.';
+}
+
+// ---------- Boshqarish (faqat admin) ----------
+function openForm(c){
+ editId=c?c.id:null;const k=c?c.kind:kind,S=k==='supplier';
+ $('cForm').hidden=false;$('cfTitle').textContent=c?'Tahrirlash: '+c.name:'Yangi '+LBL[k].one;
+ $('cName').value=c?c.name:'';$('cPhone').value=c?c.phone||'':'';$('cNote').value=c?c.note||'':'';
+ $('cOpen').value=c&&c.open?fq(c.open):'';$('cOpenDate').value=c?c.openDate:today;$('cOpenL').textContent=LBL[k].open;
+ $('cDaysBox').hidden=S;$('cDays').value=c&&c.days?c.days:'';
+ $('cItemsBox').hidden=!S;
+ $('cItems').innerHTML=ST?stockItems(ST.cfg).map(i=>`<label><input type="checkbox" value="${i.id}"${c&&(c.items||[]).includes(i.id)?' checked':''}> ${esc(i.name)}</label>`).join(''):'';
+ $('cDel').hidden=!c;$('cMsg').textContent='';
+ $('cForm').dataset.kind=k;$('cName').focus();
+ $('cForm').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+$('addBtn').onclick=()=>openForm(null);
+$('editBtn').onclick=()=>openForm(CT.contacts.find(x=>x.id===sel));
+$('cCancel').onclick=()=>{$('cForm').hidden=true};
+$('cForm').onsubmit=async ev=>{
+ ev.preventDefault();$('cMsg').textContent='';
+ const b={kind:$('cForm').dataset.kind,name:$('cName').value,phone:$('cPhone').value,note:$('cNote').value,open:num($('cOpen'))||0,openDate:$('cOpenDate').value||today,
+  items:[...$('cItems').querySelectorAll('input:checked')].map(x=>x.value),days:Math.round(num($('cDays'))||0)};
+ try{const j=await api(editId?'/api/contacts/'+editId:'/api/contacts',editId?'PUT':'POST',b);toast('Saqlandi');$('cForm').hidden=true;sel=j.id;bust();await load()}
+ catch(e){$('cMsg').textContent=e.message}
+};
+$('cDel').onclick=async()=>{
+ const c=CT.contacts.find(x=>x.id===editId);if(!c||!confirm(c.name+' oʻchirilsinmi?'))return;
+ try{await api('/api/contacts/'+c.id,'DELETE');toast('Oʻchirildi');$('cForm').hidden=true;sel=null;bust();await load()}catch(e){$('cMsg').textContent=e.message}
+};
+$('pForm').onsubmit=async ev=>{
+ ev.preventDefault();$('pMsg').textContent='';
+ const a=num($('pAmt'));if(!(a>0)){$('pMsg').textContent='Summani kiriting';$('pAmt').focus();return}
+ try{await api('/api/pays','POST',{date:$('pDate').value,contact:sel,amount:a,note:$('pNote').value});toast('Toʻlov qoʻshildi: '+money(a));$('pAmt').value=$('pNote').value='';bust();await load()}
+ catch(e){$('pMsg').textContent=e.message}
+};
+$('dRows').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-pd]');if(!b)return;
+ const p=CT.pays.find(x=>x.id===b.dataset.pd);
+ if(!confirm(`${dayLabel(p.date)}: ${money(p.amount)} toʻlov oʻchirilsinmi?`))return;
+ try{await api('/api/pays/'+p.id,'DELETE');toast('Oʻchirildi');bust();await load()}catch(err){toast(err.message)}
+});
+
+// ---------- Boshqaruv ----------
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{kind=b.dataset.k;document.querySelectorAll('[data-k]').forEach(x=>x.setAttribute('aria-pressed',x===b));sel=null;$('cForm').hidden=true;render()});
+$('lRows').addEventListener('click',e=>{const r=e.target.closest('[data-id]');if(!r)return;sel=r.dataset.id;render();$('dCard').scrollIntoView({behavior:'smooth',block:'start'})});
+async function load(){
+ try{
+  const [ct,st]=await Promise.all([getContacts(),getStock()]);
+  const from=ct.contacts.map(c=>c.openDate).sort()[0]||today;
+  CT=ct;ST=st;EN=from<=today?await getEntries(from,today):[];
+  const q=new URLSearchParams(location.search).get('id');
+  if(q&&!sel&&CT.contacts.some(c=>c.id===q)){sel=q;kind=CT.contacts.find(c=>c.id===q).kind;document.querySelectorAll('[data-k]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===kind))}
+  render();$('err').hidden=true;
+ }catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
+}
+(async()=>{
+ const d=parseISO(today);$('sub').textContent='Yem yetkazuvchilar va tuxum xaridorlari · '+dayLabel(today);
+ $('pDate').value=today;$('pDate').max=today;
+ try{admin=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}
+ onFresh(load);load();
+})();
+</script>
+</body>
+</html>

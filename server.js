@@ -102,8 +102,12 @@ function cleanEntry(b) {
   // Oylik chiqimlar uchun: qaysi oy hisobiga tushishi (masalan, oktyabr maoshi noyabrda toʻlansa)
   const period = b.period ? String(b.period) : null;
   if (period && !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return 'Oy notoʻgʻri';
-  return { date: b.date, type: b.type, cat: b.cat, amount, qty, period, note: String(b.note || '').trim().slice(0, 200) };
+  // Kirim yozuviga xaridor (kontragent ID) bogʻlanishi mumkin
+  const contact = b.type === 'in' && b.contact ? String(b.contact) : null;
+  if (contact && !CID_RE.test(contact)) return 'Xaridor notoʻgʻri';
+  return { date: b.date, type: b.type, cat: b.cat, amount, qty, period, ...(contact ? { contact } : {}), note: String(b.note || '').trim().slice(0, 200) };
 }
+const CID_RE = /^[a-z0-9_]{1,30}$/;
 
 /* ---------- Tuxum sotuvidan avtomatik chiqimlar ---------- */
 // Tuxum sotuvi kiritilsa/oʻzgarsa/oʻchirilsa, oʻsha kunning feleka chiqimi qayta hisoblanadi
@@ -533,20 +537,27 @@ app.post('/api/stock/in', auth, async (req, res) => {
     if (!cfg.items.some(i => i.id === b.item)) return res.status(400).json({ error: 'Mahsulot notoʻgʻri' });
     const price = inPriceOf(b.price);
     if (price === undefined) return res.status(400).json({ error: 'Narx notoʻgʻri' });
-    const r = { id: newId(b.date), date: b.date, item: b.item, kg: Math.round(kg * 100) / 100, ...(price != null ? { price } : {}), note: String(b.note || '').trim().slice(0, 200), ts: Date.now() };
+    const supplier = b.supplier ? String(b.supplier) : null;
+    if (supplier && !CID_RE.test(supplier)) return res.status(400).json({ error: 'Yetkazuvchi notoʻgʻri' });
+    const r = { id: newId(b.date), date: b.date, item: b.item, kg: Math.round(kg * 100) / 100, ...(price != null ? { price } : {}), ...(supplier ? { supplier } : {}), note: String(b.note || '').trim().slice(0, 200), ts: Date.now() };
     await putStockIn(r);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
-// Kelgan yem narxini (soʻm/kg) keyin qoʻyish yoki oʻzgartirish: {price} — boʻsh boʻlsa narx olib tashlanadi
+// Kelgan yemning narxini (soʻm/kg) yoki yetkazuvchisini keyin qoʻyish/oʻzgartirish: {price} va/yoki {supplier};
+// boʻsh qiymat — olib tashlanadi. Yuborilmagan maydon oʻzgarmaydi.
 app.put('/api/stock/in/:id', auth, async (req, res) => {
   if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
-  const price = inPriceOf((req.body || {}).price);
+  const b = req.body || {}, price = 'price' in b ? inPriceOf(b.price) : null;
   if (price === undefined) return res.status(400).json({ error: 'Narx notoʻgʻri' });
+  const supplier = b.supplier ? String(b.supplier) : null;
+  if (supplier && !CID_RE.test(supplier)) return res.status(400).json({ error: 'Yetkazuvchi notoʻgʻri' });
   try {
     const old = (await getStock()).recs.find(x => x.id === req.params.id);
     if (!old) return res.status(404).json({ error: 'Yozuv topilmadi' });
-    const r = { ...old }; delete r.price; if (price != null) r.price = price;
+    const r = { ...old };
+    if ('price' in b) { delete r.price; if (price != null) r.price = price; }
+    if ('supplier' in b) { delete r.supplier; if (supplier) r.supplier = supplier; }
     await putStockIn(r);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
@@ -608,6 +619,122 @@ app.delete('/api/stock/out/:date/:grp', authY, async (req, res) => {
   if (!yemDateOk(req, date)) return res.status(400).json({ error: OLD_MSG });
   try { const ok = await delStockOut(date, grp); if (grp === 'tovuq') await syncYemSafe(date); res.json({ ok }); }
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
+});
+
+/* ---------- Kontragentlar: yem yetkazuvchilar va tuxum xaridorlari, toʻlovlar ---------- */
+// Kontragent: {id, kind: 'supplier'|'buyer', name, phone, note, items: [mahsulot ID] (yetkazuvchi), days (xaridor: haftada necha kunlik oladi),
+//   open: boshlangʻich qarz (openDate kuni ertalab; yetkazuvchi — bizning qarzimiz, xaridor — uning qarzi), openDate}
+// Toʻlov: {id, date, contact, amount, note} — yetkazuvchiga berilgan yoki xaridordan olingan pul.
+// Qarz = open + openDate dan boshlab (yetkazuvchi: kelgan yem kg × narx | xaridor: unga sotilgan kirim yozuvlari) − toʻlovlar.
+const CT_OPEN = '2026-12-12';
+const VIT = ['premiks', 'lizin', 'metionin', 'monokalsiy', 'xolin', 'joja_premiks', 'adsarben', 'trabiotik'];
+// 2026-12-12 foydalanuvchi bergan roʻyxat; faqat BIR MARTA yoziladi (ferma:contacts:seeded), keyin /hamkorlar da oʻzgartiriladi
+const CT_SEED = [
+  ['aziz', 'supplier', 'Aziz aka', '', ['bugdoy'], 430e6],
+  ['eldor', 'supplier', 'Eldor', 'Toshkent', ['soya', 'semichka'], 160e6],
+  ['ulugbek', 'supplier', 'Ulugʻbek', '', ['soya'], 110e6],
+  ['akmal', 'supplier', 'Akmal aka (doktor)', 'premiks va barcha vitaminlar', VIT, 80e6],
+  ['olim', 'supplier', 'Olim aka', 'Namangan', ['yog'], 0],
+  ['shirsov', 'supplier', 'Shirsov', 'Angren', ['izviz'], 0],
+  ['muxammadjon', 'buyer', 'Muxammadjon', '', 3, 0],
+  ['jahongir', 'buyer', 'Jahongir', '', 2, 0],
+  ['ixtiyor', 'buyer', 'Ixtiyor', '', 1, 0],
+  ['otabek', 'buyer', 'Otabek', '', 1, 0]
+].map(([id, kind, name, note, x, open]) => ({ id, kind, name, phone: '', note, ...(kind === 'supplier' ? { items: x } : { days: x }), open, openDate: CT_OPEN, ts: 0 }));
+const CFILE = path.join(path.dirname(FILE), 'contacts.json');
+const readCF = () => { try { return JSON.parse(fs.readFileSync(CFILE, 'utf8')); } catch { return null; } };
+const writeCF = d => { fs.mkdirSync(path.dirname(CFILE), { recursive: true }); fs.writeFileSync(CFILE, JSON.stringify(d)); };
+async function getCt() {
+  if (R_URL && R_TOKEN) {
+    if ((await redis(['SET', 'ferma:contacts:seeded', '1', 'NX'])) === 'OK')
+      await redis(['HSET', 'ferma:contacts', ...CT_SEED.flatMap(c => [c.id, JSON.stringify(c)])]);
+    const [c, p] = await pipeline([['HGETALL', 'ferma:contacts'], ['HGETALL', 'ferma:pays']]);
+    const vals = a => { const o = []; for (let i = 1; i < (a || []).length; i += 2) o.push(JSON.parse(a[i])); return o; };
+    return { contacts: vals(c), pays: vals(p) };
+  }
+  let d = readCF();
+  if (!d) { d = { contacts: Object.fromEntries(CT_SEED.map(c => [c.id, c])), pays: {} }; writeCF(d); }
+  return { contacts: Object.values(d.contacts), pays: Object.values(d.pays) };
+}
+async function putCt(c) {
+  if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:contacts', c.id, JSON.stringify(c)]);
+  await getCt(); const d = readCF(); d.contacts[c.id] = c; writeCF(d);
+}
+async function delCt(id) {
+  if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:contacts', id])) > 0;
+  await getCt(); const d = readCF(); if (!d.contacts[id]) return false; delete d.contacts[id]; writeCF(d); return true;
+}
+async function putPay(p) {
+  if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:pays', p.id, JSON.stringify(p)]);
+  await getCt(); const d = readCF(); d.pays[p.id] = p; writeCF(d);
+}
+async function delPay(id) {
+  if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:pays', id])) > 0;
+  await getCt(); const d = readCF(); if (!d.pays[id]) return false; delete d.pays[id]; writeCF(d); return true;
+}
+const money0 = v => v === '' || v == null ? 0 : Number(v);
+function cleanCt(b, old) {
+  b = b || {};
+  const kind = old ? old.kind : b.kind;
+  if (kind !== 'supplier' && kind !== 'buyer') return 'Turi notoʻgʻri';
+  const name = String(b.name || '').trim().slice(0, 60);
+  if (!name) return 'Ismini yozing';
+  const open = money0(b.open);
+  if (!Number.isFinite(open) || Math.abs(open) > 1e13) return 'Boshlangʻich qarz notoʻgʻri';
+  const openDate = b.openDate || (old && old.openDate) || CT_OPEN;
+  if (!validDate(openDate)) return 'Sana notoʻgʻri';
+  const c = { id: old ? old.id : '', kind, name, phone: String(b.phone || '').trim().slice(0, 40), note: String(b.note || '').trim().slice(0, 200),
+    open: Math.round(open), openDate, ts: Date.now() };
+  if (kind === 'supplier') {
+    const items = Array.isArray(b.items) ? b.items.filter(x => /^[a-z_]{1,20}$/.test(x)).slice(0, 40) : [];
+    c.items = [...new Set(items)];
+  } else {
+    const days = Number(b.days || 0);
+    if (!Number.isInteger(days) || days < 0 || days > 7) return 'Haftada necha kunlik — 0–7';
+    c.days = days;
+  }
+  return c;
+}
+app.get('/api/contacts', async (req, res) => {
+  try { res.json(await getCt()); } catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
+});
+app.post('/api/contacts', auth, async (req, res) => {
+  const c = cleanCt(req.body);
+  if (typeof c === 'string') return res.status(400).json({ error: c });
+  c.id = 'k' + crypto.randomBytes(5).toString('hex');
+  try { await putCt(c); res.json(c); } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.put('/api/contacts/:id', auth, async (req, res) => {
+  if (!CID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
+  try {
+    const old = (await getCt()).contacts.find(x => x.id === req.params.id);
+    if (!old) return res.status(404).json({ error: 'Topilmadi' });
+    const c = cleanCt(req.body, old);
+    if (typeof c === 'string') return res.status(400).json({ error: c });
+    await putCt(c); res.json(c);
+  } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+// Toʻlovlari bor kontragent oʻchirilmaydi (tarix yoʻqolmasin)
+app.delete('/api/contacts/:id', auth, async (req, res) => {
+  if (!CID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
+  try {
+    if ((await getCt()).pays.some(p => p.contact === req.params.id)) return res.status(400).json({ error: 'Bu kontragentda toʻlovlar bor — avval ularni oʻchiring' });
+    res.json({ ok: await delCt(req.params.id) });
+  } catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
+});
+app.post('/api/pays', auth, async (req, res) => {
+  const b = req.body || {}, amount = Math.round(Number(b.amount));
+  if (!validDate(b.date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  if (!(amount > 0) || amount > 1e13) return res.status(400).json({ error: 'Summa notoʻgʻri' });
+  try {
+    if (!(await getCt()).contacts.some(c => c.id === b.contact)) return res.status(400).json({ error: 'Kontragent notoʻgʻri' });
+    const p = { id: newId(b.date), date: b.date, contact: b.contact, amount, note: String(b.note || '').trim().slice(0, 200), ts: Date.now() };
+    await putPay(p); res.json(p);
+  } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.delete('/api/pays/:id', auth, async (req, res) => {
+  if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
+  try { res.json({ ok: await delPay(req.params.id) }); } catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
 /* ---------- Dashboardga kirishlar: sana, qurilma, shahar ---------- */
@@ -840,6 +967,7 @@ app.get('/joja/admin', (req, res) => res.sendFile(path.join(__dirname, 'public',
 app.get('/ombor', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ombor.html')));
 app.get('/ombor/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ombor-admin.html')));
 app.get('/yem', (req, res) => res.sendFile(path.join(__dirname, 'public', 'yem.html')));
+app.get('/hamkorlar', (req, res) => res.sendFile(path.join(__dirname, 'public', 'hamkorlar.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 module.exports = app;

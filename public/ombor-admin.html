@@ -78,13 +78,14 @@ td.items{white-space:normal;min-width:220px;color:var(--mut);font-size:13px;text
    <div><label for="sdate">Sana</label><input id="sdate" type="date" required></div>
    <div><label for="sitem">Mahsulot</label><select id="sitem"></select></div>
    <div><label for="skg">Ogʻirligi, kg</label><input id="skg" inputmode="decimal" placeholder="masalan: 12 100" required></div>
+   <div><label for="ssup">Yetkazuvchi</label><select id="ssup"></select></div>
    <div><label for="sprice">Narxi, soʻm/kg</label><input id="sprice" inputmode="decimal" placeholder="masalan: 4 000"></div>
    <div><label for="snote">Izoh</label><input id="snote" maxlength="200" placeholder="ixtiyoriy"></div>
    <div><button style="width:100%;justify-content:center">Qoʻshish</button></div>
   </form>
   <p class="note neg" id="smsg" role="status" style="margin:-6px 0 10px"></p>
   <div class="scroll" style="max-height:480px"><table>
-   <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th>Narxi, soʻm/kg</th><th>Summa, soʻm</th><th class="l">Izoh</th><th style="width:40px"></th></tr></thead>
+   <thead><tr><th class="l">Sana</th><th class="l">Mahsulot</th><th>Ogʻirligi, kg</th><th class="l">Yetkazuvchi</th><th>Narxi, soʻm/kg</th><th>Summa, soʻm</th><th class="l">Izoh</th><th style="width:40px"></th></tr></thead>
    <tbody id="hrows"></tbody>
   </table></div>
  </div>
@@ -131,8 +132,21 @@ async function api(url,method,body){
  return j;
 }
 const nm=id=>(ST.cfg.items.find(i=>i.id===id)||{}).name||id;
+// Yem yetkazuvchilar (kontragentlar) — kelgan yemni kimdan kelganiga bogʻlash uchun
+let SUP=[];
+const supName=id=>(SUP.find(c=>c.id===id)||{}).name||'';
+// Tanlangan mahsulotni yetkazadiganlar oldinda; bittasi boʻlsa — avtomatik tanlanadi
+function supOptions(item,cur){
+ const a=SUP.filter(c=>(c.items||[]).includes(item)),b=SUP.filter(c=>!(c.items||[]).includes(item));
+ return '<option value="">— tanlanmagan —</option>'+[...a,...b].map(c=>`<option value="${c.id}"${c.id===cur?' selected':''}>${esc(c.name)}</option>`).join('');
+}
+function fillSup(){
+ const item=$('sitem').value,a=SUP.filter(c=>(c.items||[]).includes(item));
+ $('ssup').innerHTML=supOptions(item);if(a.length===1)$('ssup').value=a[0].id;
+}
 async function load(){
- try{ST=await getStock();ST.outs=ST.outs||[];ST.counts=ST.counts||[]}
+ try{const [st,ct]=await Promise.all([getStock(),fetch('/api/contacts',{cache:'no-store'}).then(r=>r.json()).catch(()=>({contacts:[]}))]);
+  ST=st;ST.outs=ST.outs||[];ST.counts=ST.counts||[];SUP=(ct.contacts||[]).filter(c=>c.kind==='supplier').sort((a,b)=>a.name.localeCompare(b.name))}
  catch(e){$('cntmsg').textContent=e.message;return}
  fillCount();renderOuts();renderIns();fillCfg();
 }
@@ -189,12 +203,17 @@ function renderIns(){
  if(sel)$('sitem').value=sel;
  const R=[...ST.recs].sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
  $('hmeta').textContent=R.length?R.length+' ta · '+fmt(R.reduce((a,r)=>a+r.kg,0))+' kg':'';
- $('hrows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td><button type="button" class="ghost ico" data-hp="${r.id}" title="Narxni oʻzgartirish" style="font-variant-numeric:tabular-nums">${r.price!=null?fmt(r.price):'<span class="meta">narx kiriting</span>'} ✎</button></td><td>${r.price!=null?fmt(r.kg*r.price):'<span class="meta">~'+fmt(inSum(r,ST.cfg))+'</span>'}</td><td class="l wrap">${esc(r.note||'')}</td><td><button class="ico del" data-hd="${r.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
-  :'<tr><td colspan="7" class="empty">Hali yozuv yoʻq</td></tr>';
+ $('hrows').innerHTML=R.length?R.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(nm(r.item))}</td><td>${fq(r.kg)}</td><td class="l"><select data-hs="${r.id}" aria-label="Yetkazuvchi" style="min-height:32px;padding:4px 6px;width:auto;max-width:170px">${supOptions(r.item,r.supplier)}</select></td><td><button type="button" class="ghost ico" data-hp="${r.id}" title="Narxni oʻzgartirish" style="font-variant-numeric:tabular-nums">${r.price!=null?fmt(r.price):'<span class="meta">narx kiriting</span>'} ✎</button></td><td>${r.price!=null?fmt(r.kg*r.price):'<span class="meta">~'+fmt(inSum(r,ST.cfg))+'</span>'}</td><td class="l wrap">${esc(r.note||'')}</td><td><button class="ico del" data-hd="${r.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
+  :'<tr><td colspan="8" class="empty">Hali yozuv yoʻq</td></tr>';
 }
 // Mahsulot tanlanganda narx maydoniga ombordagi joriy narx qoʻyiladi (shu partiya narxi boshqa boʻlsa — oʻzgartiring)
 const fillPrice=()=>{const it=ST&&ST.cfg.items.find(i=>i.id===$('sitem').value);$('sprice').value=it&&it.price?fq(it.price):''};
-$('sitem').addEventListener('change',fillPrice);
+$('sitem').addEventListener('change',()=>{fillPrice();fillSup()});
+// Roʻyxatda yetkazuvchi oʻzgartirilsa — darhol saqlanadi
+$('hrows').addEventListener('change',async e=>{
+ const s=e.target.closest('[data-hs]');if(!s)return;
+ try{await api('/api/stock/in/'+encodeURIComponent(s.dataset.hs),'PUT',{supplier:s.value||null});toast(s.value?'Yetkazuvchi: '+supName(s.value):'Yetkazuvchi olib tashlandi');load()}catch(err){toast(err.message)}
+});
 numInput($('sprice'));
 numInput($('skg'));
 $('sform').onsubmit=async ev=>{
@@ -204,7 +223,7 @@ $('sform').onsubmit=async ev=>{
  try{
   const p=num($('sprice'));
   if($('sprice').value.trim()&&!(p>0)){$('smsg').textContent='Narx notoʻgʻri';$('sprice').focus();return}
-  const j=await api('/api/stock/in','POST',{date:$('sdate').value,item:$('sitem').value,kg,price:p>0?p:null,note:$('snote').value});
+  const j=await api('/api/stock/in','POST',{date:$('sdate').value,item:$('sitem').value,kg,price:p>0?p:null,supplier:$('ssup').value||null,note:$('snote').value});
   toast(nm(j.item)+': '+fq(j.kg)+' kg qoʻshildi');$('skg').value=$('snote').value='';$('skg').focus();load();
  }catch(e){$('smsg').textContent=e.message}
 };
@@ -275,7 +294,7 @@ $('cfgform').onsubmit=async ev=>{
 /* ---------- Kirish ---------- */
 function show(){
  $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
- $('cntdate').value=$('sdate').value=today;$('cntdate').max=today;load().then(fillPrice);
+ $('cntdate').value=$('sdate').value=today;$('cntdate').max=today;load().then(()=>{fillPrice();fillSup()});
 }
 async function init(){
  let a=false;try{a=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}

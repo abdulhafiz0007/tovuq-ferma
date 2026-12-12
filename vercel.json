@@ -9,6 +9,7 @@
     { "source": "/ombor", "destination": "/ombor.html" },
     { "source": "/ombor/admin", "destination": "/ombor-admin.html" },
     { "source": "/yem", "destination": "/yem.html" },
+    { "source": "/hamkorlar", "destination": "/hamkorlar.html" },
     { "source": "/api/(.*)", "destination": "/api" }
   ]
 }

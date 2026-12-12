@@ -70,6 +70,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
      <div class="qp"><label for="fqty">Miqdor (<span id="funit"></span>)</label><input id="fqty" inputmode="decimal" placeholder="masalan: 50"></div>
      <div class="qp"><label for="fprice">1 <span id="funit2"></span> narxi, soʻm</label><input id="fprice" inputmode="decimal" placeholder="masalan: 36 000"></div>
      <div class="full-sm" id="amtbox"><label for="famt">Jami summa, soʻm *</label><input id="famt" inputmode="decimal" required><div class="calc" id="fcalc"></div></div>
+     <div class="wide" id="buyerbox"><label for="fbuyer">Xaridor <span class="meta">(kimga sotildi — qarzi <a href="/hamkorlar" target="_blank">/hamkorlar</a> da hisoblanadi)</span></label><select id="fbuyer"></select></div>
      <div class="wide"><label for="fnote">Izoh</label><input id="fnote" maxlength="200" placeholder="masalan: Toshkent bozoriga, haydovchi Akmal"></div>
     </div>
     <div class="actions">
@@ -171,7 +172,16 @@ function numInput(el){
 
 /* ---------- Kunlik yozuvlar ---------- */
 const today=iso(new Date());
-let type='in',editId=null,list=[],vfilter='';
+let type='in',editId=null,list=[],vfilter='',BUY=[];
+// Tuxum xaridorlari (kontragentlar) — kirim yozuvida «Xaridor» tanlash uchun
+async function loadBuyers(){
+ try{const r=await fetch('/api/contacts',{cache:'no-store'});const j=await r.json();BUY=(j.contacts||[]).filter(c=>c.kind==='buyer').sort((a,b)=>a.name.localeCompare(b.name))}catch(e){BUY=[]}
+ const v=$('fbuyer').value;
+ $('fbuyer').innerHTML='<option value="">— tanlanmagan —</option>'+BUY.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+ $('fbuyer').value=v;
+ if(list.length)render();
+}
+const buyerName=id=>(BUY.find(c=>c.id===id)||{}).name||'';
 const F={date:$('fdate'),cat:$('fcat'),qty:$('fqty'),price:$('fprice'),amt:$('famt'),note:$('fnote')};
 [F.qty,F.price,F.amt].forEach(numInput);
 
@@ -180,6 +190,7 @@ function setType(t,cat){
  document.querySelectorAll('.typeseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
  F.cat.innerHTML=CATS[t].map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
  if(cat)F.cat.value=cat;
+ $('buyerbox').hidden=t!=='in';
  unit();
 }
 const curUnit=()=>(CAT[F.cat.value]||{}).unit||'';
@@ -219,7 +230,7 @@ F.date.onchange=()=>{if(!editId)setPer();if(F.date.value){if(F.date.value.slice(
 
 function resetForm(keep){
  editId=null;$('eform').classList.remove('editing');$('ftitle').textContent='Yangi yozuv';$('fsave').textContent='Qoʻshish';$('fcancel').hidden=true;
- F.qty.value=F.price.value=F.amt.value=F.note.value='';$('fcalc').textContent='';
+ F.qty.value=F.price.value=F.amt.value=F.note.value='';$('fcalc').textContent='';$('fbuyer').value='';
  if(!keep){F.date.value=today;setType('in')}else setPer()
 }
 $('fcancel').onclick=()=>{resetForm(true);$('fmsg').textContent=''};
@@ -229,7 +240,7 @@ $('eform').onsubmit=async ev=>{
  const amount=num(F.amt);
  if(!(amount>0)){$('fmsg').textContent='Summani kiriting';F.amt.focus();return}
  const q=num(F.qty);
- const body={date:F.date.value,type,cat:F.cat.value,amount,qty:Number.isFinite(q)?q:null,note:F.note.value,period:$('perbox').hidden?null:$('fper').value};
+ const body={date:F.date.value,type,cat:F.cat.value,amount,qty:Number.isFinite(q)?q:null,note:F.note.value,period:$('perbox').hidden?null:$('fper').value,contact:type==='in'&&$('fbuyer').value||null};
  const b=$('fsave');b.disabled=true;$('fmsg').textContent='';
  const r=await fetch(editId?'/api/entries/'+encodeURIComponent(editId):'/api/entries',{method:editId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  b.disabled=false;
@@ -245,7 +256,7 @@ $('eform').onsubmit=async ev=>{
 function edit(id){
  const e=list.find(x=>x.id===id);if(!e)return;
  editId=id;F.date.value=e.date;setType(e.type,e.cat);setPer(MONTHLY.has(e.cat)?periodOf(e):null);
- setNum(F.qty,e.qty);setNum(F.amt,e.amount);F.price.value=e.qty?fq(e.amount/e.qty):'';F.note.value=e.note||'';
+ setNum(F.qty,e.qty);setNum(F.amt,e.amount);F.price.value=e.qty?fq(e.amount/e.qty):'';F.note.value=e.note||'';$('fbuyer').value=e.contact||'';
  showCalc();
  $('eform').classList.add('editing');$('ftitle').textContent='Yozuvni tahrirlash';$('fsave').textContent='Saqlash';$('fcancel').hidden=false;
  daySum();$('eform').scrollIntoView({behavior:'smooth',block:'start'});F.amt.focus({preventScroll:true});
@@ -292,7 +303,7 @@ function render(){
   h+=`<tr><td class="l"><span class="tag"><i class="dot d-${e.type}"></i>${esc(catName(e.cat)+periodLabel(e))}</span></td>
    <td>${e.qty!=null?fq(e.qty)+' '+u:'<span class="meta">—</span>'}</td>
    <td class="${e.type==='in'?'pos':''}">${e.type==='in'?'+':'−'}${fmt(e.amount)}</td>
-   <td class="l wrap">${esc(e.note||'')}</td>
+   <td class="l wrap">${e.contact?`<b style="color:var(--ink)">${esc(buyerName(e.contact)||'?')}</b>${e.note?' · ':''}`:''}${esc(e.note||'')}</td>
    <td><button class="ico" data-ed="${e.id}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-del="${e.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`;
  }
  $('rows').innerHTML=h;
@@ -410,7 +421,7 @@ $('vmine').onchange=showVisits;
 /* ---------- Kirish ---------- */
 function show(){
  $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
- resetForm();$('vmonth').value=today.slice(0,7);loadMonth();
+ resetForm();$('vmonth').value=today.slice(0,7);loadMonth();loadBuyers();
  $('ldate').value=today;loadLayDay();loadLayHist();
  loadVisits();
 }

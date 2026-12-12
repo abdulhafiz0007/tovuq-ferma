@@ -297,3 +297,28 @@ function avgHens(lay, from, to) {
   const R = ((lay && lay.recs) || []).filter(r => r.date > from && r.date <= to).map(r => r.hens.reduce((a, v) => a + (v || 0), 0)).filter(Boolean);
   return R.length ? R.reduce((a, b) => a + b, 0) / R.length : 0;
 }
+
+/* ---------- Kontragentlar: yetkazuvchilar va xaridorlar, qarz hisobi ---------- */
+const getContacts = () => getJSON('/api/contacts');
+// Bitta kontragentning harakatlari va qarzi. Qarz = boshlangʻich (openDate ertalab) + openDate dan boshlab
+// (yetkazuvchi: kelgan yem kg × partiya narxi | xaridor: unga sotilgan kirim yozuvlari) − toʻlovlar.
+// Yetkazuvchida qarz — bizning qarzimiz, xaridorda — uning bizga qarzi.
+function ledger(c, entries, recs, pays, cfg) {
+  const rows = [];
+  if (c.kind === 'supplier') {
+    for (const r of recs || []) if (r.supplier === c.id && r.date >= c.openDate) {
+      const it = (cfg.items.find(i => i.id === r.item) || {}).name || r.item;
+      rows.push({ date: r.date, ts: r.ts, t: 'in', name: it + ' keldi', qty: r.kg, unit: 'kg', price: inPrice(r, cfg), est: r.price == null, amount: inSum(r, cfg), note: r.note });
+    }
+  } else {
+    for (const e of entries || []) if (e.type === 'in' && e.contact === c.id && e.date >= c.openDate)
+      rows.push({ date: e.date, ts: e.ts, t: 'in', name: catName(e.cat), qty: e.qty, unit: (CAT[e.cat] || {}).unit || '', price: e.qty ? e.amount / e.qty : null, amount: e.amount, note: e.note });
+  }
+  for (const p of pays || []) if (p.contact === c.id)
+    rows.push({ date: p.date, ts: p.ts, t: 'pay', id: p.id, name: c.kind === 'supplier' ? 'Toʻlandi' : 'Pul oldik', amount: -p.amount, note: p.note });
+  rows.sort((a, b) => a.date.localeCompare(b.date) || (a.ts || 0) - (b.ts || 0));
+  let bal = c.open || 0;
+  for (const r of rows) { bal += r.amount; r.bal = bal; }
+  const got = rows.filter(r => r.t === 'in').reduce((a, r) => a + r.amount, 0), paid = -rows.filter(r => r.t === 'pay').reduce((a, r) => a + r.amount, 0);
+  return { rows, debt: bal, got, paid, est: rows.some(r => r.est) };
+}
