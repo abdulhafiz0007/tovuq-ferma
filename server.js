@@ -366,6 +366,101 @@ app.delete('/api/lay/:date', auth, async (req, res) => {
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
+/* ---------- Tuxum sotuvi yigʻimdan: kimga necha klitka ketdi + kunlik narx ---------- */
+// Ishchi /yigim da kuniga xaridorlar boʻyicha klitka sonini kiritadi ({date, items: {xaridorID: klitka}}).
+// Har biri kirim-chiqimga avtomatik «Tuxum sotuvi» boʻlib tushadi (auto: 'sale', contact: xaridor): klitka × shu kungi narx.
+// Narx — admin qoʻygan oxirgi narx (shu kundan oldingi yoki shu kun); hech qoʻyilmagan boʻlsa — oxirgi qoʻlda kiritilgan tuxum sotuvi narxi.
+const SFILE2 = path.join(path.dirname(FILE), 'sales.json');
+const readS2 = () => { try { return JSON.parse(fs.readFileSync(SFILE2, 'utf8')); } catch { return {}; } };
+const writeS2 = d => { fs.mkdirSync(path.dirname(SFILE2), { recursive: true }); fs.writeFileSync(SFILE2, JSON.stringify(d)); };
+async function getSalesAll() {
+  if (R_URL && R_TOKEN) {
+    const [a, b] = await pipeline([['HGETALL', 'ferma:sales'], ['HGETALL', 'ferma:eggprice']]);
+    const vals = x => { const o = []; for (let i = 1; i < (x || []).length; i += 2) o.push(JSON.parse(x[i])); return o; };
+    return { sales: vals(a), prices: vals(b) };
+  }
+  const d = readS2();
+  return { sales: Object.values(d.sales || {}), prices: Object.values(d.prices || {}) };
+}
+async function putH(key, field, v) {
+  if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:' + key, field, JSON.stringify(v)]);
+  const d = readS2(); (d[key === 'eggprice' ? 'prices' : 'sales'] = d[key === 'eggprice' ? 'prices' : 'sales'] || {})[field] = v; writeS2(d);
+}
+async function delH(key, field) {
+  if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:' + key, field])) > 0;
+  const d = readS2(), k = key === 'eggprice' ? 'prices' : 'sales';
+  if (!d[k] || !d[k][field]) return false; delete d[k][field]; writeS2(d); return true;
+}
+async function eggPriceAt(date, prices) {
+  let p = null;
+  for (const x of [...prices].sort((a, b) => a.date.localeCompare(b.date))) if (x.date <= date) p = x.price;
+  if (p != null) return p;
+  // Narx hali qoʻyilmagan: oxirgi qoʻlda kiritilgan tuxum sotuvining 1 klitka narxi (shu va oldingi 2 oy)
+  const m0 = date.slice(0, 7), ms = [m0]; let [y, mo] = m0.split('-').map(Number);
+  for (let i = 0; i < 2; i++) { if (--mo < 1) { mo = 12; y--; } ms.push(y + '-' + String(mo).padStart(2, '0')); }
+  const L = (await getEntries(ms)).filter(e => e.cat === 'tuxum' && e.qty > 0 && e.auto !== 'sale' && e.date <= date).sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts);
+  return L.length ? Math.round(L[0].amount / L[0].qty) : null;
+}
+// Shu kungi avtomatik tuxum sotuvlarini yigʻim yozuviga moslash; feleka (tuxum soniga bogʻliq) ham qayta hisoblanadi
+async function syncSales(date, all) {
+  all = all || await getSalesAll();
+  const rec = all.sales.find(x => x.date === date), items = rec ? rec.items : {};
+  const day = (await getEntries([date.slice(0, 7)])).filter(e => e.date === date), auto = day.filter(e => e.auto === 'sale');
+  const price = Object.keys(items).length ? await eggPriceAt(date, all.prices) : null;
+  if (Object.keys(items).length && !price) return false; // narx yoʻq — eski yozuvlarga tegilmaydi
+  for (const e of auto) if (!items[e.contact]) await delEntry(e.id);
+  for (const [c, q] of Object.entries(items)) {
+    const ex = auto.find(e => e.contact === c), amount = Math.round(q * price);
+    if (!ex || ex.qty !== q || ex.amount !== amount)
+      await putEntry({ date, type: 'in', cat: 'tuxum', amount, qty: q, period: null, contact: c, note: '', auto: 'sale', id: ex ? ex.id : newId(date), ts: Date.now() });
+  }
+  await syncSafe(date);
+  return true;
+}
+app.get('/api/sales', async (req, res) => {
+  const { from, to } = req.query;
+  try {
+    const a = await getSalesAll();
+    res.json({ sales: a.sales.filter(x => (!validDate(from) || x.date >= from) && (!validDate(to) || x.date <= to)).sort((x, y) => x.date.localeCompare(y.date)),
+      prices: a.prices.sort((x, y) => x.date.localeCompare(y.date)) });
+  } catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
+});
+// Ishchi (yoki admin): shu kuni kimga necha klitka ketdi. Ishchi — oxirgi 7 kun, admin — istalgan kun.
+app.put('/api/wsales/:date', authW, async (req, res) => {
+  const date = req.params.date, t = tashkentToday(), adm = okToken(getCookie(req, 'fa'));
+  if (!validDate(date) || (!adm && (date > shiftDate(t, 1) || date < shiftDate(t, -7)))) return res.status(400).json({ error: 'Faqat oxirgi 7 kunni kiritish mumkin' });
+  try {
+    const ct = (await getCt()).contacts, items = {};
+    for (const [k, v] of Object.entries((req.body || {}).items || {})) {
+      if (v == null || v === '' || v === 0) continue;
+      if (!ct.some(c => c.id === k && c.kind === 'buyer')) return res.status(400).json({ error: 'Xaridor notoʻgʻri' });
+      if (!Number.isInteger(v) || v < 0 || v > 1e6) return res.status(400).json({ error: 'Klitka soni notoʻgʻri' });
+      items[k] = v;
+    }
+    const r = { date, items, by: adm ? 'admin' : 'ishchi', ts: Date.now() };
+    if (Object.keys(items).length) await putH('sales', date, r); else await delH('sales', date);
+    const ok = await syncSales(date);
+    res.json({ ...r, priced: ok });
+  } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+// Kunlik tuxum narxi (1 klitka, soʻm): shu kundan boshlab, keyingi narx qoʻyilguncha amal qiladi
+async function resyncFrom(date) {
+  const all = await getSalesAll(), next = all.prices.map(p => p.date).filter(d => d > date).sort()[0];
+  for (const s of all.sales) if (s.date >= date && (!next || s.date < next)) await syncSales(s.date, all);
+}
+app.put('/api/eggprice/:date', auth, async (req, res) => {
+  const date = req.params.date, price = Math.round(Number((req.body || {}).price));
+  if (!validDate(date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  if (!(price > 0) || price > 1e7) return res.status(400).json({ error: 'Narx notoʻgʻri' });
+  try { const r = { date, price, ts: Date.now() }; await putH('eggprice', date, r); await resyncFrom(date); res.json(r); }
+  catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.delete('/api/eggprice/:date', auth, async (req, res) => {
+  if (!validDate(req.params.date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  try { const ok = await delH('eggprice', req.params.date); await resyncFrom(req.params.date); res.json({ ok }); }
+  catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
+});
+
 /* ---------- Yem ombori: kelgan xomashyo, retsept va kunlik sarf ---------- */
 // Monokalsiy va Xolin hozir yemga qoʻshilmaydi (retseptda 0 kg), lekin roʻyxatda qoladi
 // Qoldiq (common.js stockCalc) = oxirgi ombor sanogʻi (sanoq boʻlmasa boshlangʻich qoldiq, start kuni ertalab)

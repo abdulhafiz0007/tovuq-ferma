@@ -19,9 +19,16 @@ main{max-width:520px}
 .fld input[type=date]::-webkit-date-and-time-value{text-align:right;margin:0}
 .fld input[type=date]::-webkit-calendar-picker-indicator{margin-left:6px}
 .fld>*{min-width:0}
+.fld.main input{font-size:22px;min-height:54px;border-color:var(--g)}
 .pct{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 4px;padding:14px 16px;background:var(--gbg);border-radius:12px}
 .pct span{font-weight:600}
 .pct b{font-size:30px;font-weight:800;color:var(--g);font-variant-numeric:tabular-nums}
+.sec{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);font-weight:700;margin:22px 0 2px}
+.bal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.bal div{background:var(--soft);border-radius:10px;padding:9px 10px;text-align:center}
+.bal small{display:block;font-size:12px;color:var(--mut)}
+.bal b{font-size:20px;font-variant-numeric:tabular-nums}
+.bal .bad b{color:var(--r)}
 .save{width:100%;justify-content:center;min-height:52px;font-size:17px;margin-top:14px}
 .msg{min-height:20px;text-align:center;margin-top:10px}
 .big-login input{font-size:18px;min-height:50px}
@@ -52,12 +59,24 @@ main{max-width:520px}
  <form class="card" id="form" autocomplete="off">
   <div class="fld"><label for="date">Sana</label><input id="date" type="date" required></div>
   <div class="fld" id="sexbox" hidden><label for="sex">Sex</label><select id="sex"></select></div>
-  <div class="fld"><label for="hens">Tovuqlar soni<small>bosh</small></label><input id="hens" inputmode="numeric" required></div>
-  <div class="fld"><label for="dead">Oʻlgan tovuqlar<small>bosh</small></label><input id="dead" inputmode="numeric"></div>
-  <div class="fld"><label for="eggs">Olingan tuxum<small>dona</small></label><input id="eggs" inputmode="numeric" required></div>
+
+  <p class="sec">Yigʻim</p>
+  <div class="fld main"><label for="trays">Chiqqan klitka<small>klitka (1 klitka = 30 dona)</small></label><input id="trays" inputmode="numeric" required></div>
+  <div class="fld"><label for="eggs">Olingan tuxum<small>dona — klitkadan oʻzi hisoblanadi</small></label><input id="eggs" inputmode="numeric" required></div>
   <div class="fld"><label for="broken">Siniq tuxum<small>klitka</small></label><input id="broken" inputmode="numeric"></div>
-  <div class="fld"><label for="trays">Chiqqan klitka<small>klitka</small></label><input id="trays" inputmode="numeric"></div>
+  <div class="fld"><label for="dead">Padej (oʻlgan tovuq)<small>bosh</small></label><input id="dead" inputmode="numeric"></div>
+  <div class="fld"><label for="hens">Tovuqlar soni<small>bosh — kechagidan padej ayrilgan</small></label><input id="hens" inputmode="numeric" required></div>
   <div class="pct"><span>Tuxum berish</span><b id="pct">—</b></div>
+
+  <p class="sec">Kimga ketdi</p>
+  <p class="note" style="margin:2px 0 0">Har bir xaridorga necha klitka berildi. Bermaganni boʻsh qoldiring.</p>
+  <div id="buyers"></div>
+  <div class="bal">
+   <div><small>Chiqdi</small><b id="bOut">0</b></div>
+   <div><small>Ketdi</small><b id="bSold">0</b></div>
+   <div id="bLeftBox"><small>Qoldi</small><b id="bLeft">0</b></div>
+  </div>
+
   <button class="save" id="save">Saqlash</button>
   <div class="msg note" id="msg" role="status"></div>
  </form>
@@ -65,7 +84,7 @@ main{max-width:520px}
  <div class="card" style="margin-top:14px">
   <div class="ch" style="margin-bottom:4px"><h2>Oxirgi kunlar</h2></div>
   <div class="scroll"><table>
-   <thead><tr><th class="l">Sana</th><th>Tuxum</th><th>Klitka</th><th>Foiz</th></tr></thead>
+   <thead><tr><th class="l">Sana</th><th>Klitka</th><th>Ketdi</th><th>Siniq</th><th>Foiz</th></tr></thead>
    <tbody id="hist"></tbody>
   </table></div>
  </div>
@@ -77,50 +96,74 @@ main{max-width:520px}
 const F={date:$('date'),sex:$('sex'),hens:$('hens'),dead:$('dead'),eggs:$('eggs'),broken:$('broken'),trays:$('trays')};
 const NUMS=['hens','dead','eggs','broken','trays'];
 const today=iso(new Date());
-let LAY={hens:[],recs:[]},trayAuto=true;
+let LAY={hens:[],recs:[]},SALES=[],BUY=[],eggAuto=true;
 
 // Raqamlarni 58 201 koʻrinishida yozish
 const val=el=>{const s=el.value.replace(/\D/g,'');return s?+s:null};
 const put=(el,v)=>{el.value=v==null?'':fmt(v)};
-NUMS.forEach(k=>F[k].addEventListener('input',()=>{
- const el=F[k],tail=el.value.slice(el.selectionStart).replace(/\D/g,'').length;
- put(el,val(el));
- let p=el.value.length,n=0;while(p>0&&n<tail){if(/\d/.test(el.value[p-1]))n++;p--}
- if(document.activeElement===el)el.setSelectionRange(p,p);
-}));
+function fmtInput(el){
+ el.addEventListener('input',()=>{
+  const tail=el.value.slice(el.selectionStart).replace(/\D/g,'').length;
+  put(el,val(el));
+  let p=el.value.length,n=0;while(p>0&&n<tail){if(/\d/.test(el.value[p-1]))n++;p--}
+  if(document.activeElement===el)el.setSelectionRange(p,p);
+ });
+}
+NUMS.forEach(k=>fmtInput(F[k]));
 
 function calc(){
  const h=val(F.hens),e=val(F.eggs);
  $('pct').textContent=h&&e!=null?pctStr(e/h*100):'—';
+ balance();
 }
-F.trays.addEventListener('input',()=>{trayAuto=F.trays.value===''});
-F.eggs.addEventListener('input',()=>{const e=val(F.eggs);if(trayAuto)put(F.trays,e==null?null:Math.floor(e/30))});
-F.hens.addEventListener('input',calc);F.eggs.addEventListener('input',calc);
+// Klitka kiritilsa — dona avtomatik (klitka × 30); dona qoʻlda oʻzgartirilsa, avtomatik toʻxtaydi
+F.eggs.addEventListener('input',()=>{eggAuto=F.eggs.value===''});
+F.trays.addEventListener('input',()=>{const t=val(F.trays);if(eggAuto)put(F.eggs,t==null?null:t*30)});
+['hens','eggs','trays'].forEach(k=>F[k].addEventListener('input',calc));
 
 const sexI=()=>+F.sex.value;
+// Shu kungi chiqqan klitka: tanlangan sexda formadagi son, qolgan sexlarda saqlangani
+function dayTrays(){
+ const d=F.date.value,s=sexI(),rec=LAY.recs.find(r=>r.date===d);let t=val(F.trays)||0;
+ if(rec)rec.eggs.forEach((e,i)=>{if(i!==s&&e!=null)t+=rec.trays&&rec.trays[i]!=null?rec.trays[i]:Math.floor(e/30)});
+ return t;
+}
+function balance(){
+ const out=dayTrays(),sold=[...$('buyers').querySelectorAll('input')].reduce((a,el)=>a+(val(el)||0),0),left=out-sold;
+ $('bOut').textContent=fmt(out);$('bSold').textContent=fmt(sold);$('bLeft').textContent=fmt(left);
+ $('bLeftBox').classList.toggle('bad',left<0);
+}
 // Tanlangan kun va sex: yozuv boʻlsa oʻsha, boʻlmasa oldingi kungi tovuqlar soni − oʻlganlar
 function fill(){
  const d=F.date.value,s=sexI(),rec=LAY.recs.find(r=>r.date===d);
  const g=(r,k)=>r&&r[k]?r[k][s]:null;
  if(rec&&rec.eggs[s]!=null){
   put(F.hens,rec.hens[s]);put(F.eggs,rec.eggs[s]);put(F.dead,g(rec,'dead'));put(F.broken,g(rec,'broken'));
-  put(F.trays,g(rec,'trays')??Math.floor(rec.eggs[s]/30));trayAuto=false;
+  put(F.trays,g(rec,'trays')??Math.floor(rec.eggs[s]/30));eggAuto=rec.eggs[s]===val(F.trays)*30;
   $('save').textContent='Oʻzgartirib saqlash';$('msg').textContent='Bu kun kiritilgan. Xato boʻlsa, toʻgʻrilab saqlang.';
  }else{
   const prev=LAY.recs.filter(r=>r.date<d&&r.hens[s]).pop();
   put(F.hens,prev?prev.hens[s]-(g(prev,'dead')||0):(LAY.hens[s]||null));
-  ['eggs','dead','broken','trays'].forEach(k=>put(F[k],null));trayAuto=true;
+  ['eggs','dead','broken','trays'].forEach(k=>put(F[k],null));eggAuto=true;
   $('save').textContent='Saqlash';$('msg').textContent='';
  }
+ const sale=SALES.find(x=>x.date===d);
+ $('buyers').innerHTML=BUY.length?BUY.map(c=>`<div class="fld"><label for="b_${c.id}">${esc(c.name)}${c.days?`<small>haftada ${c.days} kunlik</small>`:''}</label><input id="b_${c.id}" data-id="${c.id}" inputmode="numeric" placeholder="0"></div>`).join('')
+  :'<p class="note">Xaridorlar hali qoʻshilmagan.</p>';
+ $('buyers').querySelectorAll('input').forEach(el=>{fmtInput(el);el.addEventListener('input',balance);if(sale&&sale.items[el.dataset.id])put(el,sale.items[el.dataset.id])});
  calc();
 }
 function hist(){
  const s=sexI(),rows=LAY.recs.filter(r=>r.eggs[s]!=null&&r.hens[s]).slice(-10).reverse();
- $('hist').innerHTML=rows.length?rows.map(r=>`<tr><td class="l">${r.date===today?'Bugun':dayLabel(r.date)}</td><td>${fmt(r.eggs[s])}</td><td>${fmt(r.trays&&r.trays[s]!=null?r.trays[s]:Math.floor(r.eggs[s]/30))}</td><td>${pctStr(r.eggs[s]/r.hens[s]*100)}</td></tr>`).join('')
-  :'<tr><td colspan="4" class="empty">Hali kiritilmagan</td></tr>';
+ const sold=d=>{const x=SALES.find(y=>y.date===d);return x?Object.values(x.items).reduce((a,b)=>a+b,0):0};
+ $('hist').innerHTML=rows.length?rows.map(r=>`<tr><td class="l">${r.date===today?'Bugun':dayLabel(r.date)}</td><td>${fmt(r.trays&&r.trays[s]!=null?r.trays[s]:Math.floor(r.eggs[s]/30))}</td><td>${sold(r.date)?fmt(sold(r.date)):'—'}</td><td>${r.broken&&r.broken[s]!=null?fmt(r.broken[s]):'—'}</td><td>${pctStr(r.eggs[s]/r.hens[s]*100)}</td></tr>`).join('')
+  :'<tr><td colspan="5" class="empty">Hali kiritilmagan</td></tr>';
 }
 async function load(){
- try{LAY=await getLay(addDays(today,-40),today)}catch(e){$('msg').textContent=e.message;return}
+ try{
+  const [l,s,c]=await Promise.all([getLay(addDays(today,-40),today),fetch(`/api/sales?from=${addDays(today,-40)}&to=${today}`,{cache:'no-store'}).then(r=>r.json()),fetch('/api/contacts',{cache:'no-store'}).then(r=>r.json())]);
+  LAY=l;SALES=s.sales||[];BUY=(c.contacts||[]).filter(x=>x.kind==='buyer').sort((a,b)=>(b.days||0)-(a.days||0)||a.name.localeCompare(b.name));
+ }catch(e){$('msg').textContent=e.message;return}
  // Sex tanlash faqat tovuqli sex bittadan koʻp boʻlsa koʻrinadi
  const cur=F.sex.value,sx=LAY.hens.map((h,i)=>h?i:-1).filter(i=>i>=0);
  if(!sx.length)sx.push(0);
@@ -131,20 +174,29 @@ async function load(){
 }
 F.date.onchange=fill;F.sex.onchange=()=>{fill();hist()};
 
+async function send(url,body){
+ const r=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(r.status===401){location.reload();throw new Error('Kirish kerak')}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error||'Saqlab boʻlmadi ('+r.status+')');
+ return j;
+}
 $('form').onsubmit=async ev=>{
  ev.preventDefault();$('msg').textContent='';
  const b={sex:sexI()};NUMS.forEach(k=>b[k]=val(F[k]));
+ if(b.trays==null){$('msg').textContent='Chiqqan klitkani kiriting';F.trays.focus();return}
+ if(b.eggs==null)b.eggs=b.trays*30;
  if(!b.hens){$('msg').textContent='Tovuqlar sonini kiriting';F.hens.focus();return}
- if(b.eggs==null){$('msg').textContent='Olingan tuxum sonini kiriting';F.eggs.focus();return}
+ const items={};$('buyers').querySelectorAll('input').forEach(el=>{const v=val(el);if(v)items[el.dataset.id]=v});
  $('save').disabled=true;
  try{
-  const r=await fetch('/api/wlay/'+F.date.value,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
-  if(r.status===401){location.reload();return}
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok){$('msg').textContent=j.error||'Saqlab boʻlmadi ('+r.status+')';return}
-  toast('Saqlandi ✓ '+dayLabel(j.date)+': '+pctStr(j.eggs[b.sex]/j.hens[b.sex]*100));
+  const j=await send('/api/wlay/'+F.date.value,b);
+  const s=await send('/api/wsales/'+F.date.value,{items});
+  const sold=Object.values(items).reduce((a,v)=>a+v,0);
+  toast('Saqlandi ✓ '+dayLabel(j.date)+': '+fmt(b.trays)+' klitka'+(sold?', '+fmt(sold)+' ta ketdi':''));
+  if(sold&&!s.priced)$('msg').textContent='Tuxum narxi hali qoʻyilmagan — admin narx qoʻygach, sotuv kirimga tushadi.';
   await load();
- }catch(e){$('msg').textContent='Internet yoʻq. Qayta urinib koʻring.'}
+ }catch(e){$('msg').textContent=e.message==='Failed to fetch'?'Internet yoʻq. Qayta urinib koʻring.':e.message}
  finally{$('save').disabled=false}
 };
 
