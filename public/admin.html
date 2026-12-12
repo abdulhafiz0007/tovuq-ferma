@@ -70,6 +70,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
      <div class="qp"><label for="fqty">Miqdor (<span id="funit"></span>)</label><input id="fqty" inputmode="decimal" placeholder="masalan: 50"></div>
      <div class="qp"><label for="fprice">1 <span id="funit2"></span> narxi, soʻm</label><input id="fprice" inputmode="decimal" placeholder="masalan: 36 000"></div>
      <div class="full-sm" id="amtbox"><label for="famt">Jami summa, soʻm *</label><input id="famt" inputmode="decimal" required><div class="calc" id="fcalc"></div></div>
+     <div class="full-sm" id="cashbox"><label for="fcash" id="fcashL">Kassadan toʻlandi</label><select id="fcash"><option value="naqd">Ha — kassadan</option><option value="">Yoʻq — kassaga taʼsir qilmaydi</option></select></div>
      <div class="wide" id="buyerbox"><label for="fbuyer">Xaridor <span class="meta">(kimga sotildi — qarzi <a href="/hamkorlar" target="_blank">/hamkorlar</a> da hisoblanadi)</span></label><select id="fbuyer"></select></div>
      <div class="wide"><label for="fnote">Izoh</label><input id="fnote" maxlength="200" placeholder="masalan: Toshkent bozoriga, haydovchi Akmal"></div>
     </div>
@@ -113,11 +114,40 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
     <div class="wide"><label for="payWho">Kim</label><select id="payWho" required></select></div>
     <div><label for="payDate">Sana</label><input id="payDate" type="date" required></div>
     <div><label for="payAmt">Summa, soʻm</label><input id="payAmt" inputmode="decimal" required placeholder="masalan: 50 000 000"></div>
-    <div class="wide"><label for="payNote">Izoh</label><input id="payNote" maxlength="200" placeholder="naqd / karta / kim orqali"></div>
+    <div class="wide"><label for="payNote">Izoh</label><input id="payNote" maxlength="200" placeholder="kim orqali, nima uchun"></div>
    </div>
    <div class="actions"><button>Qoʻshish</button><span class="note" id="payMsg" style="margin:0" role="status"></span></div>
    <div class="scroll" style="margin-top:12px;max-height:260px"><table><thead><tr><th class="l">Sana</th><th class="l">Kim</th><th>Summa</th><th style="width:40px"></th></tr></thead><tbody id="payRows"></tbody></table></div>
   </form>
+ </div>
+
+ <!-- ===== Kassa ===== -->
+ <div class="card" style="margin-top:14px">
+  <div class="ch"><h2>Kassa</h2><a class="meta" href="/kassa" target="_blank">kassa harakatlari →</a></div>
+  <div class="tiles" id="kTiles" style="display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px"></div>
+  <div class="grid g2" style="margin:0">
+   <form id="kOpForm" autocomplete="off">
+    <h3 style="font-size:14px;margin:0 0 6px">Kassa harakati</h3>
+    <p class="note" style="margin:0 0 8px">Foyda hisobiga kirmaydigan pul: egasi pul qoʻshdi yoki oldi va h.k. Oddiy xarajat va kirimlar yuqoridagi kirim-chiqim formasidan «Kassadan toʻlandimi — Ha» bilan kiritiladi.</p>
+    <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+     <div><label for="kType">Turi</label><select id="kType"><option value="in">Kassaga kirim</option><option value="out">Kassadan chiqim</option></select></div>
+     <div><label for="kDate">Sana</label><input id="kDate" type="date" required></div>
+     <div><label for="kAmt">Summa, soʻm</label><input id="kAmt" inputmode="decimal" required></div>
+     <div class="wide"><label for="kNote">Izoh</label><input id="kNote" maxlength="200" placeholder="masalan: egasi qoʻshdi / egasiga berildi"></div>
+    </div>
+    <div class="actions"><button>Qoʻshish</button><span class="note" id="kMsg" style="margin:0" role="status"></span></div>
+    <div class="scroll" style="margin-top:10px;max-height:220px"><table><thead><tr><th class="l">Sana</th><th class="l">Nima</th><th>Summa</th><th style="width:40px"></th></tr></thead><tbody id="kOpRows"></tbody></table></div>
+   </form>
+   <form id="kCfgForm" autocomplete="off">
+    <h3 style="font-size:14px;margin:0 0 6px">Boshlangʻich qoldiq</h3>
+    <p class="note" style="margin:0 0 8px">Kassa hisobi boshlanadigan kun ertalab kassada qancha naqd pul bor edi. Shu kundan boshlab barcha harakatlar qoʻshiladi.</p>
+    <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+     <div class="wide"><label for="kOpenDate">Kassa boshlanadigan sana</label><input id="kOpenDate" type="date" required></div>
+     <div class="wide"><label for="kOpenNaqd">Kassadagi pul, soʻm</label><input id="kOpenNaqd" inputmode="decimal" placeholder="0"></div>
+    </div>
+    <div class="actions"><button>Saqlash</button><span class="note" id="kCfgMsg" style="margin:0" role="status"></span></div>
+   </form>
+  </div>
  </div>
 
  <!-- ===== Hamkorlar (kontragentlar) ===== -->
@@ -205,6 +235,8 @@ function setType(t,cat){
  F.cat.innerHTML=CATS[t].filter(([k])=>!(k==='tuxum'&&cat!=='tuxum')).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
  if(cat)F.cat.value=cat;
  $('buyerbox').hidden=t!=='in';
+ $('fcashL').textContent=t==='in'?'Pul kassaga tushdimi':'Kassadan toʻlandimi';
+ $('fcash').options[0].text=t==='in'?'Ha — kassaga tushdi':'Ha — kassadan toʻlandi';
  unit();
 }
 const curUnit=()=>(CAT[F.cat.value]||{}).unit||'';
@@ -244,7 +276,7 @@ F.date.onchange=()=>{if(!editId)setPer();if(F.date.value){if(F.date.value.slice(
 
 function resetForm(keep){
  editId=null;$('eform').classList.remove('editing');$('ftitle').textContent='Yangi yozuv';$('fsave').textContent='Qoʻshish';$('fcancel').hidden=true;
- F.qty.value=F.price.value=F.amt.value=F.note.value='';$('fcalc').textContent='';$('fbuyer').value='';
+ F.qty.value=F.price.value=F.amt.value=F.note.value='';$('fcalc').textContent='';$('fbuyer').value='';$('fcash').value='naqd';
  if(!keep){F.date.value=today;setType('in')}else setPer()
 }
 $('fcancel').onclick=()=>{resetForm(true);$('fmsg').textContent=''};
@@ -254,7 +286,7 @@ $('eform').onsubmit=async ev=>{
  const amount=num(F.amt);
  if(!(amount>0)){$('fmsg').textContent='Summani kiriting';F.amt.focus();return}
  const q=num(F.qty);
- const body={date:F.date.value,type,cat:F.cat.value,amount,qty:Number.isFinite(q)?q:null,note:F.note.value,period:$('perbox').hidden?null:$('fper').value,contact:type==='in'&&$('fbuyer').value||null};
+ const body={date:F.date.value,type,cat:F.cat.value,amount,qty:Number.isFinite(q)?q:null,note:F.note.value,period:$('perbox').hidden?null:$('fper').value,contact:type==='in'&&$('fbuyer').value||null,cash:$('fcash').value||null};
  const b=$('fsave');b.disabled=true;$('fmsg').textContent='';
  const r=await fetch(editId?'/api/entries/'+encodeURIComponent(editId):'/api/entries',{method:editId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  b.disabled=false;
@@ -264,13 +296,13 @@ $('eform').onsubmit=async ev=>{
  toast(editId?'Oʻzgartirildi':(type==='in'?'Kirim':'Chiqim')+' qoʻshildi: '+money(j.amount));
  resetForm(true);F.qty.focus();
  if(j.date.slice(0,7)!==$('vmonth').value)$('vmonth').value=j.date.slice(0,7);
- loadMonth();
+ loadMonth();loadKassa();
 };
 
 function edit(id){
  const e=list.find(x=>x.id===id);if(!e)return;
  editId=id;F.date.value=e.date;setType(e.type,e.cat);setPer(MONTHLY.has(e.cat)?periodOf(e):null);
- setNum(F.qty,e.qty);setNum(F.amt,e.amount);F.price.value=e.qty?fq(e.amount/e.qty):'';F.note.value=e.note||'';$('fbuyer').value=e.contact||'';
+ setNum(F.qty,e.qty);setNum(F.amt,e.amount);F.price.value=e.qty?fq(e.amount/e.qty):'';F.note.value=e.note||'';$('fbuyer').value=e.contact||'';$('fcash').value=e.cash||'';
  showCalc();
  $('eform').classList.add('editing');$('ftitle').textContent='Yozuvni tahrirlash';$('fsave').textContent='Saqlash';$('fcancel').hidden=false;
  daySum();$('eform').scrollIntoView({behavior:'smooth',block:'start'});F.amt.focus({preventScroll:true});
@@ -282,7 +314,7 @@ async function del(id){
  if(r.status===401){location.reload();return}
  if(!r.ok){toast('Oʻchirib boʻlmadi');return}
  if(editId===id)resetForm(true);
- toast('Oʻchirildi');loadMonth();
+ toast('Oʻchirildi');loadMonth();loadKassa();
 }
 
 function daySum(){
@@ -317,7 +349,7 @@ function render(){
   h+=`<tr><td class="l"><span class="tag"><i class="dot d-${e.type}"></i>${esc(catName(e.cat)+periodLabel(e))}</span></td>
    <td>${e.qty!=null?fq(e.qty)+' '+u:'<span class="meta">—</span>'}</td>
    <td class="${e.type==='in'?'pos':''}">${e.type==='in'?'+':'−'}${fmt(e.amount)}</td>
-   <td class="l wrap">${e.contact?`<b style="color:var(--ink)">${esc(buyerName(e.contact)||'?')}</b>${e.note?' · ':''}`:''}${esc(e.note||'')}</td>
+   <td class="l wrap">${e.cash?'<span class="meta" title="Kassadan">💵 </span>':''}${e.contact?`<b style="color:var(--ink)">${esc(buyerName(e.contact)||'?')}</b>${e.note?' · ':''}`:''}${esc(e.note||'')}</td>
    <td>${e.auto==='sale'?'<span class="meta" title="Yigʻim sahifasidan avtomatik — oʻsha yerda oʻzgartiriladi">yigʻimdan</span>':`<button class="ico" data-ed="${e.id}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-del="${e.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button>`}</td></tr>`;
  }
  $('rows').innerHTML=h;
@@ -361,7 +393,7 @@ async function loadMoney(){
  }catch(e){$('payMsg').textContent=e.message;return}
  BUY=CTS.contacts.filter(c=>c.kind==='buyer').sort((a,b)=>a.name.localeCompare(b.name));
  const v=$('fbuyer').value;$('fbuyer').innerHTML='<option value="">— tanlanmagan —</option>'+BUY.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');$('fbuyer').value=v;
- renderEP();renderPays();renderCts();if(list.length)render();
+ renderEP();renderPays();renderCts();if(list.length)render();loadKassa();
 }
 const ctName=id=>(CTS.contacts.find(c=>c.id===id)||{}).name||'?';
 function renderEP(){
@@ -393,7 +425,7 @@ $('payForm').onsubmit=async ev=>{
  const who=$('payWho').value,a=num($('payAmt'));
  if(!who){$('payMsg').textContent='Kimni tanlang';return}
  if(!(a>0)){$('payMsg').textContent='Summani kiriting';return}
- try{await aapi('/api/pays','POST',{date:$('payDate').value,contact:who,amount:a,note:$('payNote').value});toast((CTS.contacts.find(c=>c.id===who)||{}).kind==='supplier'?ctName(who)+'ga toʻlandi: '+money(a):ctName(who)+'dan olindi: '+money(a));$('payAmt').value=$('payNote').value='';$('payWho').value='';await loadMoney()}
+ try{await aapi('/api/pays','POST',{date:$('payDate').value,contact:who,amount:a,acc:'naqd',note:$('payNote').value});toast((CTS.contacts.find(c=>c.id===who)||{}).kind==='supplier'?ctName(who)+'ga toʻlandi: '+money(a):ctName(who)+'dan olindi: '+money(a));$('payAmt').value=$('payNote').value='';$('payWho').value='';await loadMoney()}
  catch(e){$('payMsg').textContent=e.message}
 };
 $('payRows').addEventListener('click',async e=>{
@@ -433,6 +465,41 @@ $('ctDel').onclick=async()=>{
  try{await aapi('/api/contacts/'+ctEdit,'DELETE');toast('Oʻchirildi');$('ctForm').hidden=true;await loadMoney()}catch(e){$('ctMsg').textContent=e.message}
 };
 
+/* ---------- Kassa ---------- */
+let KS=null;
+[$('kAmt'),$('kOpenNaqd')].forEach(numInput);
+async function loadKassa(){
+ try{
+  KS=await fetch('/api/kassa',{cache:'no-store'}).then(r=>r.json());
+  const en=KS.cfg.openDate<=today?await getEntries(KS.cfg.openDate,today):[];
+  const L=kassaLedger(KS,en,CTS);
+  const T=L.rows.filter(r=>r.date===today),ti=T.reduce((a,r)=>a+Math.max(0,r.amount),0),to=T.reduce((a,r)=>a+Math.max(0,-r.amount),0);
+  $('kTiles').innerHTML=[['Kassada',L.total],['Bugun kirdi',ti],['Bugun chiqdi',to]].map(([l,v],i)=>`<div class="tile${i===0?' hl':''}" style="background:var(--soft);border-radius:10px;padding:11px 13px"><span style="font-size:12px;color:var(--mut)">${l}</span><b style="display:block;font-size:20px;font-variant-numeric:tabular-nums">${fmt(v)}</b></div>`).join('');
+ }catch(e){$('kMsg').textContent=e.message;return}
+ $('kOpenDate').value=KS.cfg.openDate;
+ const o=id=>(KS.cfg.accounts.find(a=>a.id===id)||{}).open||0;
+ $('kOpenNaqd').value=o('naqd')?fq(o('naqd')):'';
+ const O=[...KS.ops].sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,50);
+ const nm=x=>x.type==='in'?'Kassaga kirim':'Kassadan chiqim';
+ $('kOpRows').innerHTML=O.length?O.map(x=>`<tr><td class="l">${dayLabel(x.date)}</td><td class="l">${nm(x)}${x.note?`<span style="display:block;font-size:12px;color:var(--mut);white-space:normal">${esc(x.note)}</span>`:''}</td><td class="${x.type==='in'?'pos':''}">${fmt(x.amount)}</td><td><button type="button" class="ico del" data-kd="${x.id}" title="Oʻchirish" aria-label="Oʻchirish">✕</button></td></tr>`).join('')
+  :'<tr><td colspan="4" class="empty" style="white-space:normal">Hali kassa harakati yoʻq</td></tr>';
+}
+$('kOpForm').onsubmit=async ev=>{
+ ev.preventDefault();$('kMsg').textContent='';
+ const a=num($('kAmt'));if(!(a>0)){$('kMsg').textContent='Summani kiriting';return}
+ try{await aapi('/api/kassa/ops','POST',{date:$('kDate').value,type:$('kType').value,acc:'naqd',amount:a,note:$('kNote').value});toast('Qoʻshildi: '+money(a));$('kAmt').value=$('kNote').value='';await loadKassa()}
+ catch(e){$('kMsg').textContent=e.message}
+};
+$('kOpRows').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-kd]');if(!b||!confirm('Shu kassa harakati oʻchirilsinmi?'))return;
+ try{await aapi('/api/kassa/ops/'+b.dataset.kd,'DELETE');toast('Oʻchirildi');await loadKassa()}catch(err){toast(err.message)}
+});
+$('kCfgForm').onsubmit=async ev=>{
+ ev.preventDefault();$('kCfgMsg').textContent='';
+ try{await aapi('/api/kassa/cfg','PUT',{openDate:$('kOpenDate').value,accounts:[{id:'naqd',open:num($('kOpenNaqd'))||0}]});toast('Kassa qoldigʻi saqlandi');await loadKassa()}
+ catch(e){$('kCfgMsg').textContent=e.message}
+};
+
 /* ---------- Dashboardga kirishlar ---------- */
 let VIS=[];
 async function loadVisits(){
@@ -459,7 +526,7 @@ $('vmine').onchange=showVisits;
 function show(){
  $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
  resetForm();$('vmonth').value=today.slice(0,7);loadMonth();loadMoney();
- $('epDate').value=$('payDate').value=today;
+ $('epDate').value=$('payDate').value=$('kDate').value=today;
  loadVisits();
 }
 async function init(){

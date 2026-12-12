@@ -322,3 +322,35 @@ function ledger(c, entries, recs, pays, cfg) {
   const got = rows.filter(r => r.t === 'in').reduce((a, r) => a + r.amount, 0), paid = -rows.filter(r => r.t === 'pay').reduce((a, r) => a + r.amount, 0);
   return { rows, debt: bal, got, paid, est: rows.some(r => r.est) };
 }
+
+/* ---------- Kassa (naqd pul) ---------- */
+const getKassa = () => getJSON('/api/kassa');
+const ACC = { naqd: 'Naqd' };
+// Kassa harakatlari (openDate dan boshlab) va har bir hisob qoldigʻi.
+// Manbalar: toʻlovlar (xaridordan — kirim, yetkazuvchiga — chiqim), «kassadan» belgili kirim-chiqim yozuvlari,
+// kunlik avtomatik ish haqi (naqddan), qoʻlda harakatlar (kirim / chiqim / oʻtkazma).
+function kassaLedger(K, entries, ct) {
+  const od = K.cfg.openDate, rows = [], cn = id => ((ct && ct.contacts.find(c => c.id === id)) || {});
+  for (const e of entries || []) {
+    if (e.date < od) continue;
+    const acc = e.cash || (e.auto === 'ish' ? 'naqd' : null);
+    if (!acc) continue;
+    rows.push({ date: e.date, ts: e.ts, acc, amount: e.type === 'in' ? e.amount : -e.amount, src: 'entry', name: catName(e.cat) + (e.auto === 'ish' ? ' (kunlik)' : ''), note: e.note });
+  }
+  for (const p of (ct && ct.pays) || []) {
+    if (p.date < od) continue;
+    const c = cn(p.contact), sup = c.kind === 'supplier';
+    rows.push({ date: p.date, ts: p.ts, acc: p.acc || 'naqd', amount: sup ? -p.amount : p.amount, src: 'pay', name: (c.name || '?') + (sup ? 'ga toʻlandi' : 'dan olindi'), note: p.note });
+  }
+  for (const o of K.ops || []) {
+    if (o.date < od) continue;
+    if (o.type === 'move') {
+      rows.push({ date: o.date, ts: o.ts, acc: o.acc, amount: -o.amount, src: 'op', id: o.id, name: ACC[o.to] + 'ga oʻtkazildi', note: o.note });
+      rows.push({ date: o.date, ts: o.ts, acc: o.to, amount: o.amount, src: 'op', id: o.id, name: ACC[o.acc] + 'dan oʻtkazildi', note: o.note });
+    } else rows.push({ date: o.date, ts: o.ts, acc: o.acc, amount: o.type === 'in' ? o.amount : -o.amount, src: 'op', id: o.id, name: o.type === 'in' ? 'Kassaga kirim' : 'Kassadan chiqim', note: o.note });
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || (a.ts || 0) - (b.ts || 0));
+  const bal = {}; for (const a of K.cfg.accounts) bal[a.id] = a.open || 0;
+  for (const r of rows) { bal[r.acc] = (bal[r.acc] || 0) + r.amount; r.bal = bal[r.acc]; }
+  return { rows, bal, total: Object.values(bal).reduce((a, b) => a + b, 0) };
+}

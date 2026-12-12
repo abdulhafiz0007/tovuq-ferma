@@ -191,7 +191,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 }
 </style>
 <!-- Tez oʻtish: Ombor va Joʻja sahifalari oldindan yuklab qoʻyiladi (Chrome/Edge), bosilganda darhol ochiladi -->
-<script type="speculationrules">{"prerender":[{"urls":["/ombor","/joja"],"eagerness":"eager"},{"urls":["/hamkorlar"],"eagerness":"moderate"}]}</script>
+<script type="speculationrules">{"prerender":[{"urls":["/ombor","/joja"],"eagerness":"eager"},{"urls":["/hamkorlar","/kassa"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
 <header class="top">
@@ -249,6 +249,11 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  <p class="note" style="margin-top:12px"><a href="/ombor">Yem ombori boʻlimi →</a> qoldiq, tez tugaydigan mahsulotlar va kelgan yem tarixi</p>
 </section>
 
+<section class="card" id="kCard" style="margin-bottom:14px" hidden>
+ <div class="ch"><h2>Kassa</h2><a class="btn ghost" href="/kassa" style="min-height:36px;padding:6px 12px">Batafsil →</a></div>
+ <div class="tiles" id="kTiles" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:0"></div>
+</section>
+
 <section class="card" id="qCard" style="margin-bottom:14px" hidden>
  <div class="ch"><h2>Qarzlar</h2><a class="btn ghost" href="/hamkorlar" style="min-height:36px;padding:6px 12px">Batafsil →</a></div>
  <div class="tiles" id="qTiles" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
@@ -303,7 +308,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 
 <script src="common.js"></script>
 <script>
-let E=[],LAY=null,FX=null,ST=null,CT=null,SALES=[],EFROM='',SD='';
+let E=[],LAY=null,FX=null,ST=null,CT=null,KS=null,SALES=[],EFROM='',SD='';
 function setDate(){const d=new Date();$('date').textContent=`${d.getDate()}-${MO[d.getMonth()]}, ${WD[d.getDay()]}`}
 setDate();setInterval(setDate,60000);
 const U='<small>soʻm</small>';
@@ -526,6 +531,14 @@ function omShow(i){
 $('omDay').onchange=()=>omShow(+$('omDay').value);
 $('omPrev').onclick=()=>oi>0&&omShow(oi-1);
 $('omNext').onclick=()=>oi<OD.length-1&&omShow(oi+1);
+/* ---------- Kassa: naqd pul (batafsil /kassa da) ---------- */
+function kassaInit(){
+ if(!KS||!CT){$('kCard').hidden=true;return}
+ const today=iso(new Date()),L=kassaLedger(KS,E,CT);
+ const T=L.rows.filter(r=>r.date===today),ti=T.reduce((a,r)=>a+Math.max(0,r.amount),0),to=T.reduce((a,r)=>a+Math.max(0,-r.amount),0);
+ $('kTiles').innerHTML=tile('Kassada',short(L.total)+'<small>soʻm</small>',L.total<0?'bad':'hl')+tile('<i class="dot d-in"></i>Bugun kirdi',short(ti)+'<small>soʻm</small>')+tile('<i class="dot d-out"></i>Bugun chiqdi',short(to)+'<small>soʻm</small>');
+ $('kCard').hidden=false;
+}
 /* ---------- Qarzlar: yetkazuvchilarga va xaridorlardan (batafsil /hamkorlar da) ---------- */
 function qarzInit(){
  if(!CT||!ST||!CT.contacts.length){$('qCard').hidden=true;return}
@@ -626,8 +639,8 @@ async function load(){
  // 3 oy oldindan: oʻtgan oy ish haqi keyingi oyda toʻlanishi va taxminiy summa uchun
  const from=iso(new Date(now.getFullYear(),now.getMonth()-3,1));
  try{
-  const [e,l,st,ct,sa]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null),getContacts().catch(()=>null),getJSON(`/api/sales?from=${addDays(today,-60)}&to=${today}`).catch(()=>null)]);
-  E=e;LAY=l;ST=st;CT=ct;SALES=(sa&&sa.sales)||[];EFROM=from;actual();layInit();omborInit();qarzInit();trendInit();repInit();
+  const [e,l,st,ct,sa,ks]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null),getContacts().catch(()=>null),getJSON(`/api/sales?from=${addDays(today,-60)}&to=${today}`).catch(()=>null),getKassa().catch(()=>null)]);
+  E=e;LAY=l;ST=st;CT=ct;KS=ks;SALES=(sa&&sa.sales)||[];EFROM=from;actual();layInit();omborInit();kassaInit();qarzInit();trendInit();repInit();
   $('err').hidden=true;
  }catch(err){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+err.message;$('err').hidden=false}
 }

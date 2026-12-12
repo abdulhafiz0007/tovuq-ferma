@@ -105,9 +105,14 @@ function cleanEntry(b) {
   // Kirim yozuviga xaridor (kontragent ID) bogʻlanishi mumkin
   const contact = b.type === 'in' && b.contact ? String(b.contact) : null;
   if (contact && !CID_RE.test(contact)) return 'Xaridor notoʻgʻri';
-  return { date: b.date, type: b.type, cat: b.cat, amount, qty, period, ...(contact ? { contact } : {}), note: String(b.note || '').trim().slice(0, 200) };
+  // Kassa: «Kassadan toʻlandi / kassaga tushdi» — 'naqd'; boʻsh — kassaga taʼsir qilmaydi
+  const cash = b.cash ? String(b.cash) : null;
+  if (cash && !ACC_IDS.includes(cash)) return 'Hisob notoʻgʻri';
+  return { date: b.date, type: b.type, cat: b.cat, amount, qty, period, ...(contact ? { contact } : {}), ...(cash ? { cash } : {}), note: String(b.note || '').trim().slice(0, 200) };
 }
 const CID_RE = /^[a-z0-9_]{1,30}$/;
+// Kassa faqat naqd (fermada karta oʻtkazmalari deyarli yoʻq — foydalanuvchi qarori, 2026-12-13)
+const ACC_IDS = ['naqd'];
 
 /* ---------- Tuxum sotuvidan avtomatik chiqimlar ---------- */
 // Tuxum sotuvi kiritilsa/oʻzgarsa/oʻchirilsa, oʻsha kunning feleka chiqimi qayta hisoblanadi
@@ -823,13 +828,73 @@ app.post('/api/pays', auth, async (req, res) => {
   if (!(amount > 0) || amount > 1e13) return res.status(400).json({ error: 'Summa notoʻgʻri' });
   try {
     if (!(await getCt()).contacts.some(c => c.id === b.contact)) return res.status(400).json({ error: 'Kontragent notoʻgʻri' });
-    const p = { id: newId(b.date), date: b.date, contact: b.contact, amount, note: String(b.note || '').trim().slice(0, 200), ts: Date.now() };
+    const acc = ACC_IDS.includes(b.acc) ? b.acc : 'naqd';
+    const p = { id: newId(b.date), date: b.date, contact: b.contact, amount, acc, note: String(b.note || '').trim().slice(0, 200), ts: Date.now() };
     await putPay(p); res.json(p);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
 app.delete('/api/pays/:id', auth, async (req, res) => {
   if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
   try { res.json({ ok: await delPay(req.params.id) }); } catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
+});
+
+/* ---------- Kassa (naqd pul) ---------- */
+// Sozlama: {openDate, accounts: [{id: 'naqd', name, open}]} — open: openDate kuni ertalab kassadagi pul.
+// Qoʻlda harakatlar (ferma:kassaops): {id, date, type: 'in'|'out', acc: 'naqd', amount, note} —
+// kirim-chiqim hisobiga (foyda) kirmaydigan pullar: egasi pul qoʻshdi yoki oldi va h.k.
+// Kassa qoldigʻi (common.js kassaLedger) = open + toʻlovlar (xaridordan +, yetkazuvchiga −) + «kassadan» belgili yozuvlar
+//   + kunlik avtomatik ish haqi (naqddan) + qoʻlda harakatlar.
+const KASSA_DEF = { openDate: '2026-12-12', accounts: [{ id: 'naqd', name: 'Naqd', open: 0 }] };
+const KFILE = path.join(path.dirname(FILE), 'kassa.json');
+const readKF = () => { try { return JSON.parse(fs.readFileSync(KFILE, 'utf8')); } catch { return {}; } };
+const writeKF = d => { fs.mkdirSync(path.dirname(KFILE), { recursive: true }); fs.writeFileSync(KFILE, JSON.stringify(d)); };
+async function getKassa() {
+  if (R_URL && R_TOKEN) {
+    const [c, o] = await pipeline([['GET', 'ferma:kassa'], ['HGETALL', 'ferma:kassaops']]);
+    const ops = []; for (let i = 1; i < (o || []).length; i += 2) ops.push(JSON.parse(o[i]));
+    return { cfg: c ? JSON.parse(c) : KASSA_DEF, ops };
+  }
+  const d = readKF();
+  return { cfg: d.cfg || KASSA_DEF, ops: Object.values(d.ops || {}) };
+}
+app.get('/api/kassa', async (req, res) => {
+  try { res.json(await getKassa()); } catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
+});
+app.put('/api/kassa/cfg', auth, async (req, res) => {
+  const b = req.body || {};
+  if (!validDate(b.openDate)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  const accounts = KASSA_DEF.accounts.map(a => {
+    const x = (b.accounts || []).find(y => y && y.id === a.id) || {}, open = Math.round(Number(x.open || 0));
+    return { ...a, open: Number.isFinite(open) && Math.abs(open) <= 1e13 ? open : NaN };
+  });
+  if (accounts.some(a => Number.isNaN(a.open))) return res.status(400).json({ error: 'Qoldiq notoʻgʻri' });
+  const cfg = { openDate: b.openDate, accounts };
+  try {
+    if (R_URL && R_TOKEN) await redis(['SET', 'ferma:kassa', JSON.stringify(cfg)]);
+    else { const d = readKF(); d.cfg = cfg; writeKF(d); }
+    res.json(cfg);
+  } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.post('/api/kassa/ops', auth, async (req, res) => {
+  const b = req.body || {}, amount = Math.round(Number(b.amount));
+  if (!validDate(b.date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
+  if (!['in', 'out'].includes(b.type)) return res.status(400).json({ error: 'Turi notoʻgʻri' });
+  if (!(amount > 0) || amount > 1e13) return res.status(400).json({ error: 'Summa notoʻgʻri' });
+  const o = { id: newId(b.date), date: b.date, type: b.type, acc: 'naqd', amount, note: String(b.note || '').trim().slice(0, 200), ts: Date.now() };
+  try {
+    if (R_URL && R_TOKEN) await redis(['HSET', 'ferma:kassaops', o.id, JSON.stringify(o)]);
+    else { const d = readKF(); (d.ops = d.ops || {})[o.id] = o; writeKF(d); }
+    res.json(o);
+  } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
+});
+app.delete('/api/kassa/ops/:id', auth, async (req, res) => {
+  if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
+  try {
+    let ok;
+    if (R_URL && R_TOKEN) ok = (await redis(['HDEL', 'ferma:kassaops', req.params.id])) > 0;
+    else { const d = readKF(); ok = !!(d.ops && d.ops[req.params.id]); if (ok) { delete d.ops[req.params.id]; writeKF(d); } }
+    res.json({ ok });
+  } catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
 /* ---------- Dashboardga kirishlar: sana, qurilma, shahar ---------- */
@@ -1063,6 +1128,7 @@ app.get('/ombor', (req, res) => res.sendFile(path.join(__dirname, 'public', 'omb
 app.get('/ombor/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ombor-admin.html')));
 app.get('/yem', (req, res) => res.sendFile(path.join(__dirname, 'public', 'yem.html')));
 app.get('/hamkorlar', (req, res) => res.sendFile(path.join(__dirname, 'public', 'hamkorlar.html')));
+app.get('/kassa', (req, res) => res.sendFile(path.join(__dirname, 'public', 'kassa.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 module.exports = app;

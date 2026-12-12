@@ -10,6 +10,7 @@
     { "source": "/ombor/admin", "destination": "/ombor-admin.html" },
     { "source": "/yem", "destination": "/yem.html" },
     { "source": "/hamkorlar", "destination": "/hamkorlar.html" },
+    { "source": "/kassa", "destination": "/kassa.html" },
     { "source": "/api/(.*)", "destination": "/api" }
   ]
 }
