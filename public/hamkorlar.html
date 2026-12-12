@@ -56,6 +56,20 @@ td.items{white-space:normal;color:var(--mut);font-size:13px;text-align:left;min-
  </div>
 </section>
 
+<!-- Toʻlov kiritish (faqat admin): yetkazuvchiga berilgan yoki xaridordan olingan pul -->
+<form class="card" id="qpForm" autocomplete="off" style="margin-bottom:14px" hidden>
+ <div class="ch" style="margin-bottom:4px"><h2>Toʻlov kiritish</h2></div>
+ <p class="note" style="margin:0">Yetkazuvchini tanlasangiz — <b>biz pul berdik</b>, xaridorni tanlasangiz — <b>undan pul oldik</b>. Qarz darhol kamayadi.</p>
+ <div class="f2">
+  <div><label for="qpWho">Kim</label><select id="qpWho" required></select></div>
+  <div><label for="qpDate">Sana</label><input id="qpDate" type="date" required></div>
+  <div><label for="qpAmt">Summa, soʻm *</label><input id="qpAmt" inputmode="decimal" required placeholder="masalan: 50 000 000"></div>
+  <div><label for="qpNote">Izoh</label><input id="qpNote" maxlength="200" placeholder="naqd / karta / kim orqali"></div>
+  <div><button style="width:100%;justify-content:center">Qoʻshish</button></div>
+ </div>
+ <p class="note" id="qpMsg"></p>
+</form>
+
 <div class="seg tabs" role="group" aria-label="Boʻlim">
  <button type="button" data-k="supplier" aria-pressed="true">Yem yetkazuvchilar</button>
  <button type="button" data-k="buyer" aria-pressed="false">Tuxum xaridorlari</button>
@@ -124,7 +138,7 @@ function numInput(el){
   if(document.activeElement===el)el.setSelectionRange(p,p);
  });
 }
-['cOpen','pAmt','cDays'].forEach(id=>numInput($(id)));
+['cOpen','pAmt','cDays','qpAmt'].forEach(id=>numInput($(id)));
 const LBL={supplier:{one:'yetkazuvchi',got:'Keltirgan',debt:'Bizning qarzimiz',open:'Boshlangʻich qarzimiz, soʻm'},buyer:{one:'xaridor',got:'Olgan tuxum',debt:'Uning qarzi',open:'Boshlangʻich qarzi, soʻm'}};
 const itemName=id=>((ST&&ST.cfg.items.find(i=>i.id===id))||{}).name||id;
 const L=c=>ledger(c,EN,ST?ST.recs:[],CT.pays,ST?ST.cfg:{items:[]});
@@ -140,6 +154,13 @@ async function api(url,method,body){
 
 function render(){
  const all=CT.contacts.map(c=>({c,l:L(c)}));
+ // Tepadagi toʻlov formasi: kontragentlar qarzi bilan
+ $('qpForm').hidden=!admin;
+ if(admin){
+  const v=$('qpWho').value,grp=(k,t)=>`<optgroup label="${t}">`+all.filter(x=>x.c.kind===k).sort((a,b)=>a.c.name.localeCompare(b.c.name)).map(({c,l})=>`<option value="${c.id}">${esc(c.name)} — qarz ${fmt(l.debt)}</option>`).join('')+'</optgroup>';
+  $('qpWho').innerHTML='<option value="">— tanlang —</option>'+grp('supplier','Yem yetkazuvchilar (biz toʻlaymiz)')+grp('buyer','Tuxum xaridorlari (bizga toʻlaydi)');
+  $('qpWho').value=v;
+ }
  const owe=all.filter(x=>x.c.kind==='supplier').reduce((a,x)=>a+x.l.debt,0),due=all.filter(x=>x.c.kind==='buyer').reduce((a,x)=>a+x.l.debt,0);
  const mk=today.slice(0,7),sids=new Set(CT.contacts.filter(c=>c.kind==='supplier').map(c=>c.id));
  const paidM=CT.pays.filter(p=>sids.has(p.contact)&&p.date.slice(0,7)===mk).reduce((a,p)=>a+p.amount,0);
@@ -204,6 +225,20 @@ $('pForm').onsubmit=async ev=>{
  try{await api('/api/pays','POST',{date:$('pDate').value,contact:sel,amount:a,note:$('pNote').value});toast('Toʻlov qoʻshildi: '+money(a));$('pAmt').value=$('pNote').value='';bust();await load()}
  catch(e){$('pMsg').textContent=e.message}
 };
+$('qpForm').onsubmit=async ev=>{
+ ev.preventDefault();$('qpMsg').textContent='';$('qpMsg').className='note';
+ const who=$('qpWho').value,a=num($('qpAmt'));
+ if(!who){$('qpMsg').textContent='Kimga yoki kimdan — tanlang';$('qpMsg').className='note neg';return}
+ if(!(a>0)){$('qpMsg').textContent='Summani kiriting';$('qpMsg').className='note neg';$('qpAmt').focus();return}
+ const c=CT.contacts.find(x=>x.id===who);
+ try{
+  await api('/api/pays','POST',{date:$('qpDate').value,contact:who,amount:a,note:$('qpNote').value});
+  toast((c.kind==='supplier'?c.name+'ga toʻlandi: ':c.name+'dan olindi: ')+money(a));
+  $('qpAmt').value=$('qpNote').value='';$('qpWho').value='';
+  sel=who;kind=c.kind;document.querySelectorAll('[data-k]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===kind));
+  bust();await load();
+ }catch(e){$('qpMsg').textContent=e.message;$('qpMsg').className='note neg'}
+};
 $('dRows').addEventListener('click',async e=>{
  const b=e.target.closest('[data-pd]');if(!b)return;
  const p=CT.pays.find(x=>x.id===b.dataset.pd);
@@ -226,7 +261,7 @@ async function load(){
 }
 (async()=>{
  const d=parseISO(today);$('sub').textContent='Yem yetkazuvchilar va tuxum xaridorlari · '+dayLabel(today);
- $('pDate').value=today;$('pDate').max=today;
+ $('pDate').value=$('qpDate').value=today;$('pDate').max=$('qpDate').max=today;
  try{admin=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}
  onFresh(load);load();
 })();
