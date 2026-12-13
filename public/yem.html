@@ -33,6 +33,10 @@ main{max-width:560px}
 .big-login input{font-size:18px;min-height:50px}
 .sec{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);font-weight:600;margin:14px 0 0}
 tr.pick{cursor:pointer}
+.rbtns{display:flex;gap:8px;margin-top:10px}
+.rbtns button{min-height:46px;font-size:15px;justify-content:center}
+#rfill{flex:1}
+#rx2{flex:0 0 84px;font-size:18px;font-weight:700}
 @media (max-width:400px){.fld{grid-template-columns:minmax(0,1fr) 130px}}
 </style>
 </head>
@@ -67,6 +71,10 @@ tr.pick{cursor:pointer}
    </div>
    <div class="fld"><label for="odate">Sana</label><input id="odate" type="date" required></div>
    <div class="rnote" id="rnote" hidden></div>
+   <div class="rbtns" id="rbtns" hidden>
+    <button type="button" class="ghost" id="rfill">Retsept boʻyicha toʻldirish</button>
+    <button type="button" class="ghost" id="rx2" title="Hozirgi miqdorlarni 2 ga koʻpaytirish">×2</button>
+   </div>
    <p class="sec">Qaysi mahsulotdan qancha chiqdi, kg</p>
    <div id="orows"></div>
    <div class="fld txt"><input id="onote" maxlength="200" placeholder="Izoh (ixtiyoriy)" aria-label="Izoh"></div>
@@ -132,7 +140,7 @@ function fillOut(){
  const k=grp==='joja'?'jkg':'kg',R=ST.cfg.items.filter(i=>i[k]>0);
  const I=R.length?[...R,...ST.cfg.items.filter(i=>!(i[k]>0)&&o&&o.items[i.id])]:stockItems(ST.cfg);
  const rb=R.reduce((a,i)=>a+i[k],0);
- $('rnote').hidden=!rb;
+ $('rnote').hidden=!rb;$('rbtns').hidden=!rb;
  $('rnote').innerHTML=`<b>${grp==='joja'?'Joʻja':'Tovuq'} retsepti:</b> 1 qorishma = <b>${fq(rb)} kg</b>. Har bir mahsulot ostida retseptdagi miqdori yozilgan. Kiritilmagan mahsulot — 0 (qoʻshilmagan).`;
  $('orows').innerHTML=I.map(i=>{const l=left(i.id);
   return `<div class="fld"><label for="q_${i.id}">${esc(i.name)}<small>${i[k]>0?`retseptda: <b>${fq(i[k])} kg</b> · `:''}omborda: ${l!=null?fmt(l):'—'} kg</small></label><input id="q_${i.id}" data-id="${i.id}" class="oq" inputmode="decimal" value="0"></div>`}).join('');
@@ -153,6 +161,19 @@ function oTot(){
  $('otot').textContent=fq(t)+' kg';
 }
 $('odate').onchange=fillOut;
+// Retsept boʻyicha toʻldirish: retseptdagi mahsulotlarga retsept miqdori, qolganlariga 0
+$('rfill').onclick=()=>{
+ const k=grp==='joja'?'jkg':'kg';
+ $('orows').querySelectorAll('input').forEach(el=>{const i=ST.cfg.items.find(x=>x.id===el.dataset.id);el.value=i&&i[k]>0?fq(i[k]):'0'});
+ oTot();
+};
+// ×2: hozir yozilgan miqdorlarni ikki baravar qilish (bir kunda 2 qorishma chiqarilsa)
+$('rx2').onclick=()=>{
+ let any=false;
+ $('orows').querySelectorAll('input').forEach(el=>{const v=num(el);if(v>0){el.value=fq(Math.round(v*2*1000)/1000);any=true}});
+ if(!any)toast('Avval “Retsept boʻyicha toʻldirish” ni bosing');
+ oTot();
+};
 $('oform').onsubmit=async ev=>{
  ev.preventDefault();$('omsg').textContent='';
  const items={};let bad=null;
