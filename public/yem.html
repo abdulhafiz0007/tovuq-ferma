@@ -161,10 +161,14 @@ function oTot(){
  $('otot').textContent=fq(t)+' kg';
 }
 $('odate').onchange=fillOut;
-// Retsept boʻyicha toʻldirish: retseptdagi mahsulotlarga retsept miqdori, qolganlariga 0
+// Retsept boʻyicha toʻldirish. Tovuqlarga — amalda chiqarilayotgan odatiy qorishma (2026-12-13 foydalanuvchi bergan):
+// lizin, metionin, monokalsiy, soda, xolin hozir berilmayapti — 0; berilsa ishchi oʻzi yozadi.
+// Joʻjaga — admin sozlamasidagi retsept. Roʻyxatda yoʻq mahsulot — 0.
+const TOVUQ_FILL={bugdoy:2300,soya:500,semichka:680,yog:120,tuz:12,izviz:370,premiks:4};
 $('rfill').onclick=()=>{
  const k=grp==='joja'?'jkg':'kg';
- $('orows').querySelectorAll('input').forEach(el=>{const i=ST.cfg.items.find(x=>x.id===el.dataset.id);el.value=i&&i[k]>0?fq(i[k]):'0'});
+ $('orows').querySelectorAll('input').forEach(el=>{const id=el.dataset.id,i=ST.cfg.items.find(x=>x.id===id);
+  const v=grp==='tovuq'?TOVUQ_FILL[id]:(i&&i[k]);el.value=v>0?fq(v):'0'});
  oTot();
 };
 // ×2: hozir yozilgan miqdorlarni ikki baravar qilish (bir kunda 2 qorishma chiqarilsa)
