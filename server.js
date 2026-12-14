@@ -482,7 +482,7 @@ function cleanRetail(list) {
 // 8-dekabr yigʻimi 1 100 klitka (foydalanuvchi aniqlashtirdi). Faqat BIR MARTA bajariladi (ferma:sales:dec26).
 const DB_ = (who, q) => ({ who, q, kind: 'tuxum', pay: 'naqd' }), DS_ = (who, q) => ({ who, q, kind: 'siniq', pay: 'naqd' });
 const DEC_SALES = {
-  '2026-12-01': ['muxammadjon', 1040, [DB_('Hakim aka', 2), DB_('Kalentershi X.', 100), DB_('Qizlar', 20), DB_('Qizlar (gibrit)', 4), DS_('Qizlar', 1), DS_('Sotildi', 1)]],
+  '2026-12-01': ['muxammadjon', 1040, [DB_('Hakim aka', 2), DB_('Kaminterin X.', 100), DB_('Qizlar', 20), DB_('Qizlar (gibrit)', 4), DS_('Qizlar', 1), DS_('Sotildi', 1)]],
   '2026-12-02': ['otabek', 1257, [DB_('Hakim aka', 2), DB_('Qizlar', 10), DB_('Abdulhafiz', 2)]],
   '2026-12-03': ['jahongir', 1117, [DB_('Qizlar', 10), DB_('Otchi Iskandar', 2), DB_('Doʻkon', 50)]],
   '2026-12-04': ['muxammadjon', 1122, [DS_('Otchilar', 2)]],
@@ -490,8 +490,8 @@ const DEC_SALES = {
   '2026-12-06': ['jahongir', 1138, [DB_('Hakim aka', 1), DB_('Bahodir polvon', 2)]],
   '2026-12-07': ['muxammadjon', 1057, [DB_('Hakim aka', 2), DB_('Qizlar', 20), DS_('Ilhomjon', 1), DS_('Elektrik Adham aka', 1), DS_('Otga', 2)]],
   '2026-12-08': ['muxammadjon', 1073, [DB_('Qorovul X.', 10), DB_('Hakim aka', 2), DB_('Ilhomjon', 1)]],
-  '2026-12-09': ['otabek', 1028, [DB_('Qorovul X.', 10), DB_('Mehatxoʻja', 10), DB_('Qizlar', 5)]],
-  '2026-12-10': ['jahongir', 1045, [DB_('Hakim aka', 2), DB_('Obidga ot', 2), DB_('Xiyarjon', 2), DB_('Qizlar', 6)]],
+  '2026-12-09': ['otabek', 1028, [DB_('Qorovul X.', 10), DB_('Athamhoji', 10), DB_('Qizlar', 5)]],
+  '2026-12-10': ['jahongir', 1045, [DB_('Hakim aka', 2), DB_('Obidga ot', 2), DB_('Xusanjon', 2), DB_('Qizlar', 6)]],
   '2026-12-11': ['muxammadjon', 954, [DB_('Otchi polvonlar', 2), DB_('Akmalxon doktor', 2), DB_('Mirzabdulla', 20), DB_('Hakim aka', 2), DS_('Otxona', 3), DB_('Qizlar', 2)]],
   '2026-12-12': ['ixtiyor', 1036, [DB_('Qizlar', 4), DS_('Qizlar', 1), DB_('Hakim aka', 2), DS_('Islom aka', 1), DB_('Sotildi', 10), DS_('Otxona', 1)]],
   '2026-12-13': ['jahongir', 1009, [DS_('Qizlar', 4), DB_('Qizlar', 3), DB_('Hakim aka', 1), DB_('Ilhomjon aka', 1), DB_('Sotildi', 5), DB_('Mirzabdulla', 1)]]
@@ -529,6 +529,27 @@ async function seedDecSales() {
     decSeeded = true;
   } catch (e) { console.error('seedDecSales', e.message); }
 }
+// 2026-12-14: foydalanuvchi daftardagi noaniq ismlarni aniqlashtirdi — bir marta almashtiriladi (ferma:sales:ren1)
+const NAME_FIX = { 'Kalentershi X.': 'Kaminterin X.', 'Mehatxoʻja': 'Athamhoji', 'Xiyarjon': 'Xusanjon' };
+let renDone = false;
+async function renameRetail() {
+  if (renDone) return;
+  if (R_URL && R_TOKEN) {
+    if (await redis(['GET', 'ferma:sales:ren1'])) { renDone = true; return; }
+    if ((await redis(['SET', 'ferma:sales:ren1:lock', '1', 'NX', 'EX', '60'])) !== 'OK') return;
+  } else if (readS2().ren1) { renDone = true; return; }
+  try {
+    const all = await getSalesAll();
+    for (const s of all.sales) {
+      if (!(s.retail || []).some(r => NAME_FIX[r.who])) continue;
+      s.retail = s.retail.map(r => NAME_FIX[r.who] ? { ...r, who: NAME_FIX[r.who] } : r);
+      await putH('sales', s.date, s);
+      await syncSales(s.date);
+    }
+    if (R_URL && R_TOKEN) await redis(['SET', 'ferma:sales:ren1', '1']); else { const d = readS2(); d.ren1 = 1; writeS2(d); }
+    renDone = true;
+  } catch (e) { console.error('renameRetail', e.message); }
+}
 // Yigʻim (chiqqan klitka / siniq) oʻzgarsa, shu kunning sotuvi qayta hisoblanadi
 async function syncIfSale(date) {
   try { const all = await getSalesAll(); if (all.sales.some(x => x.date === date)) await syncSales(date, all); }
@@ -538,6 +559,7 @@ app.get('/api/sales', async (req, res) => {
   const { from, to } = req.query;
   try {
     await seedDecSales();
+    await renameRetail();
     const a = await getSalesAll();
     res.json({ sales: a.sales.filter(x => (!validDate(from) || x.date >= from) && (!validDate(to) || x.date <= to)).sort((x, y) => x.date.localeCompare(y.date)),
       prices: a.prices.sort((x, y) => x.date.localeCompare(y.date)), siniq: SINIQ_PRICE });
@@ -863,11 +885,14 @@ const writeCF = d => { fs.mkdirSync(path.dirname(CFILE), { recursive: true }); f
 // Faqat BIR MARTA qoʻyiladi (ferma:contacts:wd), keyin admin panelda oʻzgartiriladi.
 const CT_WD = { muxammadjon: [1, 2, 5], otabek: [3], jahongir: [0, 4], ixtiyor: [6] };
 const withWd = c => CT_WD[c.id] && !c.wd ? { ...c, wd: CT_WD[c.id], days: CT_WD[c.id].length } : c;
+// 2026-12-14 foydalanuvchi: tuxum xaridorlarining qarzi dekabr boshidan hisoblanadi (ferma:contacts:od1, bir marta)
+const BUY_OPEN = '2026-12-01';
+const withOd = c => c.kind === 'buyer' && c.openDate === CT_OPEN ? { ...c, openDate: BUY_OPEN } : c;
 async function getCt() {
   if (R_URL && R_TOKEN) {
     if ((await redis(['SET', 'ferma:contacts:seeded', '1', 'NX'])) === 'OK')
       await redis(['HSET', 'ferma:contacts', ...CT_SEED.flatMap(c => [c.id, JSON.stringify(c)])]);
-    let [c, p, wdDone] = await pipeline([['HGETALL', 'ferma:contacts'], ['HGETALL', 'ferma:pays'], ['GET', 'ferma:contacts:wd']]);
+    let [c, p, wdDone, odDone] = await pipeline([['HGETALL', 'ferma:contacts'], ['HGETALL', 'ferma:pays'], ['GET', 'ferma:contacts:wd'], ['GET', 'ferma:contacts:od1']]);
     const vals = a => { const o = []; for (let i = 1; i < (a || []).length; i += 2) o.push(JSON.parse(a[i])); return o; };
     let cs = vals(c);
     if (!wdDone && (await redis(['SET', 'ferma:contacts:wd', '1', 'NX'])) === 'OK') {
@@ -875,11 +900,17 @@ async function getCt() {
       if (upd.length) await redis(['HSET', 'ferma:contacts', ...upd.flatMap(x => [x.id, JSON.stringify(x)])]);
       cs = cs.map(withWd);
     }
+    if (!odDone && (await redis(['SET', 'ferma:contacts:od1', '1', 'NX'])) === 'OK') {
+      const upd = cs.map(withOd).filter((x, i) => x !== cs[i]);
+      if (upd.length) await redis(['HSET', 'ferma:contacts', ...upd.flatMap(x => [x.id, JSON.stringify(x)])]);
+      cs = cs.map(withOd);
+    }
     return { contacts: cs, pays: vals(p) };
   }
   let d = readCF();
   if (!d) { d = { contacts: Object.fromEntries(CT_SEED.map(c => [c.id, c])), pays: {} }; writeCF(d); }
   if (!d.wdDone) { for (const k in d.contacts) d.contacts[k] = withWd(d.contacts[k]); d.wdDone = 1; writeCF(d); }
+  if (!d.od1) { for (const k in d.contacts) d.contacts[k] = withOd(d.contacts[k]); d.od1 = 1; writeCF(d); }
   return { contacts: Object.values(d.contacts), pays: Object.values(d.pays) };
 }
 async function putCt(c) {
@@ -1256,8 +1287,9 @@ app.get('/ombor', (req, res) => res.sendFile(path.join(__dirname, 'public', 'omb
 app.get('/ombor/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ombor-admin.html')));
 app.get('/yem', (req, res) => res.sendFile(path.join(__dirname, 'public', 'yem.html')));
 app.get('/hamkorlar', (req, res) => res.sendFile(path.join(__dirname, 'public', 'hamkorlar.html')));
-app.get('/hamkorlar/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'hamkor.html')));
-app.get('/ombor/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ombor-item.html')));
+// Eski havolalar (alohida sahifalar olib tashlandi) — roʻyxat sahifasida oyna ochiladi
+app.get('/hamkorlar/:id', (req, res) => res.redirect('/hamkorlar?id=' + encodeURIComponent(req.params.id)));
+app.get('/ombor/:id', (req, res) => res.redirect('/ombor?i=' + encodeURIComponent(req.params.id)));
 app.get('/kassa', (req, res) => res.sendFile(path.join(__dirname, 'public', 'kassa.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 

@@ -356,3 +356,21 @@ function kassaLedger(K, entries, ct) {
   for (const r of rows) { bal[r.acc] = (bal[r.acc] || 0) + r.amount; r.bal = bal[r.acc]; }
   return { rows, bal, total: Object.values(bal).reduce((a, b) => a + b, 0) };
 }
+
+/* ---------- Roʻyxat oynasi (dialog.lst): sahifada <dialog class="lst" id="lst"> boʻlsa ishlaydi ---------- */
+// Qator: b — sarlavha, s — izoh (kulrang), a — oʻng tomondagi qiymat, as — uning ostidagi kichik yozuv
+const lrow = (b, s, a, as, href, cls = '') => `<${href ? `a href="${href}"` : 'div'} class="md-r ${cls}"><b>${b}</b>${s ? `<span>${s}</span>` : ''}<div class="a">${a}${as ? `<small>${as}</small>` : ''}</div></${href ? 'a' : 'div'}>`;
+const lsec = (t, r = '') => `<div class="md-s"><span>${t}</span><b>${r}</b></div>`;
+function lstOpen(sub, tot, tl, body, foot) {
+  const d = $('lst');
+  if (!d.dataset.ok) {
+    d.innerHTML = '<div class="md"><div class="md-h"><div><small id="lstS"></small><div class="tot" id="lstT"></div><div class="tl" id="lstL"></div></div><button class="md-x" id="lstX" aria-label="Yopish">×</button></div><div class="md-b" id="lstB" tabindex="-1"></div><div class="md-f" id="lstF"></div></div>';
+    $('lstX').onclick = () => d.close();
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    d.dataset.ok = 1;
+  }
+  $('lstS').innerHTML = sub; $('lstT').innerHTML = tot; $('lstL').innerHTML = tl || ''; $('lstB').innerHTML = body;
+  $('lstF').innerHTML = foot || ''; $('lstF').hidden = !foot;
+  if (!d.open) d.showModal();
+  $('lstB').scrollTop = 0; $('lstB').focus();
+}

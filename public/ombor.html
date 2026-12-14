@@ -27,19 +27,8 @@ tr.sel td{background:var(--gbg)}
 .hero .side .go:hover{background:rgba(255,255,255,.08)}
 tr.pick td:first-child{font-weight:600}
 tr.pick td:last-child::after{content:' ›';color:var(--mut)}
-/* Modal */
-dialog{border:0;padding:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100% - 32px));max-height:min(680px,calc(100dvh - 48px));box-shadow:0 20px 60px rgba(0,0,0,.35)}
-dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
-.md{display:flex;flex-direction:column;max-height:inherit}
-.md-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
-.md-h small{display:block;font-size:13px;color:var(--mut)}
-.md-h .tot{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
-.md-x{background:var(--soft);color:var(--ink);width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border-radius:50%;font-size:20px;flex:none}
-.md-b{overflow-y:auto;padding:4px 20px;outline:0}
-.md-b table{font-size:14px}
-.md-f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px calc(14px + env(safe-area-inset-bottom,0px));background:var(--soft);border-radius:0 0 16px 16px;font-size:14px}
-.md-f b{font-variant-numeric:tabular-nums}
-.md-f a{font-weight:600}
+.lst .md-f a{font-weight:600}
+.lst table{font-size:14px}
 @media (max-width:600px){.dsk{display:none}.hero .side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}}
 </style>
 <script type="speculationrules">{"prerender":[{"urls":["/"],"eagerness":"moderate"}]}</script>
@@ -91,13 +80,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 </section>
 </main>
 
-<dialog id="dlg" aria-labelledby="dlgT">
- <div class="md">
-  <div class="md-h"><div><small id="dlgT"></small><div class="tot" id="dlgTot"></div></div><button class="md-x" id="dlgX" aria-label="Yopish">×</button></div>
-  <div class="md-b" id="dlgB" tabindex="-1" autofocus></div>
-  <div class="md-f" id="dlgF"></div>
- </div>
-</dialog>
+<dialog class="lst" id="lst" aria-labelledby="lstS"></dialog>
 
 <script src="/common.js"></script>
 <script>
@@ -129,7 +112,7 @@ function render(){
  const rows=S.items.filter(i=>i.open||i.came||i.used||i.perDay);
  $('sMeta').textContent=(S.counted?dayLabel(S.from)+' sanogʻidan':dayLabel(addDays(S.from,1))+' dan')+' bugungacha';
  $('sRows').innerHTML=rows.length?rows.map(i=>{const [c,t]=stockState(i);
-  return `<tr class="pick" data-i="${esc(i.id)}"><td class="l"><a href="/ombor/${encodeURIComponent(i.id)}" style="color:inherit;text-decoration:none">${esc(i.name)}</a></td><td class="${i.left<0?'neg':''}"><b>${fmt(i.left)}</b></td><td class="dsk">${perDayStr(i)}</td><td>${daysLeft(i)}</td><td class="l">${c?`<span class="st ${c}">${t}</span>`:`<span class="meta">${t}</span>`}</td></tr>`}).join('')
+  return `<tr class="pick" data-i="${esc(i.id)}"><td class="l">${esc(i.name)}</td><td class="${i.left<0?'neg':''}"><b>${fmt(i.left)}</b></td><td class="dsk">${perDayStr(i)}</td><td>${daysLeft(i)}</td><td class="l">${c?`<span class="st ${c}">${t}</span>`:`<span class="meta">${t}</span>`}</td></tr>`}).join('')
   :'<tr><td colspan="5" class="empty">Omborda maʼlumot yoʻq</td></tr>';
 
  // Kunlik chiqim — kunni bossangiz, tarkibi chiqadi
@@ -163,9 +146,9 @@ $('mPrev').onclick=()=>{mon=prevM(mon);renderMonth()};
 $('mNext').onclick=()=>{if(mon<today.slice(0,7)){mon=nextM(mon);renderMonth()}};
 
 // ---------- Oyna (dialog) ----------
-function openDlg(t,tot,body,foot){$('dlgT').textContent=t;$('dlgTot').innerHTML=tot;$('dlgB').innerHTML=body;$('dlgF').innerHTML=foot;$('dlg').showModal();$('dlgB').scrollTop=0}
-$('dlgX').onclick=()=>$('dlg').close();
-$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
+const openDlg=(t,tot,body,foot)=>lstOpen(esc(t),tot,'',body,foot);
+// Oyna ichidagi mahsulot nomi bosilsa — oʻsha mahsulot oynasi
+$('lst').addEventListener('click',e=>{const a=e.target.closest('[data-it]');if(a){e.preventDefault();itemDlg(a.dataset.it)}});
 // Bir kunlik chiqim tarkibi
 function dayDlg(d){
  const O=dayOuts(d),t=O.find(o=>o.grp==='tovuq'),j=O.find(o=>o.grp==='joja');
@@ -175,7 +158,7 @@ function dayDlg(d){
  const v=(o,id)=>o&&o.items[id]?fq(o.items[id]):'—';
  const tk=t?outKg(t):0,jk=j?outKg(j):0,sum=O.reduce((a,o)=>a+outSum(o,ST.cfg),0);
  openDlg(lbl,fmt(tk+jk)+' kg',
-  `<table><thead><tr><th class="l">Mahsulot</th><th>Tovuqlar</th><th>Joʻja</th><th>Jami</th></tr></thead><tbody>${I.map(i=>`<tr><td class="l"><a href="/ombor/${encodeURIComponent(i.id)}">${esc(i.name)}</a></td><td>${v(t,i.id)}</td><td>${v(j,i.id)}</td><td><b>${fq(O.reduce((a,o)=>a+(o.items[i.id]||0),0))}</b></td></tr>`).join('')}</tbody>
+  `<table><thead><tr><th class="l">Mahsulot</th><th>Tovuqlar</th><th>Joʻja</th><th>Jami</th></tr></thead><tbody>${I.map(i=>`<tr><td class="l"><a href="#" data-it="${esc(i.id)}">${esc(i.name)}</a></td><td>${v(t,i.id)}</td><td>${v(j,i.id)}</td><td><b>${fq(O.reduce((a,o)=>a+(o.items[i.id]||0),0))}</b></td></tr>`).join('')}</tbody>
    <tfoot><tr><td class="l">Jami</td><td>${fmt(tk)}</td><td>${fmt(jk)}</td><td>${fmt(tk+jk)}</td></tr></tfoot></table>`+
    O.filter(o=>o.note).map(o=>`<p class="note">${GRP[o.grp]}: ${esc(o.note)}</p>`).join(''),
   `<span>Qiymati</span><b>${money(sum)}</b>`);
@@ -185,17 +168,50 @@ function inDlg(id){
  const R=monRecs().filter(r=>r.item===id).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts),k=R.reduce((a,r)=>a+r.kg,0),sum=R.reduce((a,r)=>a+inSum(r,ST.cfg),0);
  openDlg(nm(id)+' — '+MO[+mon.slice(5)-1]+'da kelgan',fmt(k)+' kg',
   `<table><thead><tr><th class="l">Sana</th><th>kg</th><th>Narxi</th><th>Summa</th></tr></thead><tbody>${R.map(r=>`<tr><td class="l">${dayLabel(r.date)}${supName(r.supplier)||r.note?`<span style="display:block;font-size:12px;color:var(--mut)">${esc([supName(r.supplier),r.note].filter(Boolean).join(' · '))}</span>`:''}</td><td>${fq(r.kg)}</td><td>${r.price!=null?fmt(r.price):'<span class="meta">~'+fmt(inPrice(r,ST.cfg))+'</span>'}</td><td>${fmt(inSum(r,ST.cfg))}</td></tr>`).join('')}</tbody></table>`,
-  `<span>Summa: <b>${money(sum)}</b></span><a href="/ombor/${encodeURIComponent(id)}">Batafsil →</a>`);
+  `<span>Summa: <b>${money(sum)}</b></span><a href="#" data-it="${esc(id)}">${esc(nm(id))} haqida →</a>`);
 }
 $('oRows').addEventListener('click',e=>{const r=e.target.closest('[data-d]');if(r)dayDlg(r.dataset.d)});
 $('kmRows').addEventListener('click',e=>{const r=e.target.closest('[data-k]');if(r)inDlg(r.dataset.k)});
-$('sRows').addEventListener('click',e=>{const r=e.target.closest('[data-i]');if(r&&!e.target.closest('a'))location.href='/ombor/'+encodeURIComponent(r.dataset.i)});
+$('sRows').addEventListener('click',e=>{const r=e.target.closest('[data-i]');if(r)itemDlg(r.dataset.i)});
+// ---------- Mahsulot oynasi: qoldiq, oʻrtacha sarf, 1 oylik zahira, yetkazuvchilar, kelish tarixi, kunlik chiqim ----------
+function itemDlg(id){
+ const cfg=ST.cfg,it=cfg.items.find(i=>i.id===id);if(!it)return;
+ const S=stockNow(ST,today),i=S.items.find(x=>x.id===id)||{left:0,perDay:0,est:0};
+ const outs=ST.outs,recs=ST.recs.filter(r=>r.item===id).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+ const d30=addDays(today,-30),O30=outs.filter(o=>o.date>d30&&o.date<=today),n30=new Set(O30.map(o=>o.date)).size;
+ const per30=n30?O30.reduce((a,o)=>a+(o.items[id]||0),0)/n30:0,per=i.perDay||per30||i.est||0,left=Math.max(0,i.left);
+ const kgs=v=>fq(Math.round(v*10)/10)+' kg';
+ let b=lsec('Holati')+
+  lrow('Kuniga oʻrtacha',i.perDay?'oxirgi 7 kun':per30?'oxirgi 30 kun':i.est?'retsept boʻyicha taxmin':'hali chiqim yoʻq',per?kgs(per):'—')+
+  lrow('Necha kunga yetadi','hozirgi sarf boʻyicha',per?Math.max(0,Math.floor(left/per))+' kun':'—')+
+  lrow('Narxi','ombordagi joriy narx',it.price?fmt(it.price)+' soʻm/kg':'—');
+ if(per){const need=per*30,buy=Math.max(0,need-left);
+  b+=lsec('1 oylik zahira (30 kun)')+lrow('30 kunga kerak',kgs(per)+' × 30',fmt(need)+' kg')+lrow('Omborda bor','',fmt(left)+' kg')+
+   lrow(buy?'Olish kerak':'Olish shart emas',buy?'taxminan '+money(buy*it.price):'zahira bir oyga yetadi',`<span class="${buy?'neg':'pos'}">${buy?fmt(buy)+' kg':'✓'}</span>`)}
+ // Yetkazib beruvchilar
+ const C=(CTS&&CTS.contacts)||[],sid=[...new Set([...recs.map(r=>r.supplier).filter(Boolean),...C.filter(c=>(c.items||[]).includes(id)).map(c=>c.id)])];
+ b+=lsec('Yetkazib beruvchilar');
+ b+=sid.map(x=>{const c=C.find(y=>y.id===x);if(!c)return'';const R=recs.filter(r=>r.supplier===x),k=R.reduce((a,r)=>a+r.kg,0);
+  return lrow(esc(c.name)+' ›',R.length?R.length+' marta · oxirgi '+dayLabel(R[0].date):'kelgani hali yozilmagan',R.length?fmt(k)+' kg':'',R.length?fmt(R.reduce((a,r)=>a+inSum(r,cfg),0))+' soʻm':'','/hamkorlar?id='+encodeURIComponent(x))}).join('')||'<p class="empty">Yetkazuvchi belgilanmagan</p>';
+ // Kelish tarixi va narxlar
+ const pr=recs.map(r=>inPrice(r,cfg)),tk=recs.reduce((a,r)=>a+r.kg,0),ts=recs.reduce((a,r)=>a+inSum(r,cfg),0);
+ b+=lsec('Kelish tarixi',recs.length?recs.length+' marta · '+fmt(tk)+' kg':'');
+ if(recs.length)b+=lrow('Narxlar',`oʻrtacha ${fmt(ts/tk)} · eng arzon ${fmt(Math.min(...pr))} · eng qimmat ${fmt(Math.max(...pr))}`,'oxirgi '+fmt(pr[0]),'soʻm/kg');
+ b+=recs.map(r=>{const c=C.find(x=>x.id===r.supplier);return lrow(dayLabel(r.date),[c&&esc(c.name),(r.price!=null?'':'~')+fmt(inPrice(r,cfg))+' soʻm/kg',r.note&&esc(r.note)].filter(Boolean).join(' · '),fq(r.kg)+' kg',fmt(inSum(r,cfg))+' soʻm')}).join('')||'<p class="empty">Omborga hali kelmagan</p>';
+ // Kunlik chiqim — oxirgi 14 kun
+ const g=(d,grp)=>{const o=outs.find(o=>o.date===d&&o.grp===grp);return o&&o.items[id]||0};
+ const D=[];for(let d=today,k=0;k<14;k++,d=addDays(d,-1))if(outs.some(o=>o.date===d))D.push(d);
+ b+=lsec('Kunlik chiqim — oxirgi 14 kun');
+ b+=D.map(d=>{const t=g(d,'tovuq'),j=g(d,'joja');return lrow((d===today?'Bugun':dayLabel(d))+', '+WD[parseISO(d).getDay()],[t&&'tovuqlarga '+fq(t),j&&'joʻjaga '+fq(j)].filter(Boolean).join(' · ')||'chiqarilmagan',fq(t+j)+' kg')}).join('')||'<p class="empty">Chiqim kiritilmagan</p>';
+ lstOpen('Yem ombori · '+esc(it.name),`<span class="${i.left<0?'neg':''}">${fmt(i.left)} kg</span>`,'omborda qoldi · qiymati ≈ '+money(left*it.price),b,'');
+}
 [['gToday',0],['gYest',-1]].forEach(([g,n])=>{const f=()=>dayDlg(addDays(today,n));$(g).onclick=f;$(g).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
 
-let scrolled=false;
+let scrolled=false,opened=false;
 async function load(){
  const d=parseISO(today);$('sub').textContent=WD[d.getDay()]+', '+dayLabel(today);
- try{const [st,ct]=await Promise.all([getStock(),getContacts().catch(()=>null)]);ST=st;CTS=ct;ST.outs=ST.outs||[];ST.counts=ST.counts||[];render();$('err').hidden=true}
+ try{const [st,ct]=await Promise.all([getStock(),getContacts().catch(()=>null)]);ST=st;CTS=ct;ST.outs=ST.outs||[];ST.counts=ST.counts||[];render();$('err').hidden=true;
+  const qi=new URLSearchParams(location.search).get('i');if(qi&&!opened){opened=true;itemDlg(qi)}}
  catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
 }
 onFresh(load);load();

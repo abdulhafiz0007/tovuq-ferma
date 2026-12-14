@@ -64,13 +64,17 @@ td.items{white-space:normal;color:var(--mut);font-size:13px;text-align:left;min-
 </section>
 
 </main>
+<dialog class="lst" id="lst" aria-labelledby="lstS"></dialog>
 
 <script src="/common.js"></script>
 <script>
 const today=iso(new Date());
 let CT=null,ST=null,EN=[],kind='supplier';
-// Eski havola (?id=) — hamkor sahifasiga; ?k=buyer — xaridorlar boʻlimi
-{const q=new URLSearchParams(location.search);if(q.get('id'))location.replace('/hamkorlar/'+encodeURIComponent(q.get('id')));if(q.get('k')==='buyer')kind='buyer'}
+// ?k=buyer — xaridorlar boʻlimi; ?id= — shu hamkorning oynasi ochiladi
+const Q=new URLSearchParams(location.search);let openId=Q.get('id');if(Q.get('k')==='buyer')kind='buyer';
+const H0='2026-12-01',mk=today.slice(0,7);
+// Xaridorga sotilgan tuxum (yigʻimdan) — qarzdan qatʼi nazar, H0 dan boshlab
+const buys=id=>EN.filter(e=>e.type==='in'&&e.contact===id&&e.date>=H0);
 const LBL={supplier:{one:'yetkazuvchi',got:'Keltirgan',debt:'Bizning qarzimiz',open:'Boshlangʻich qarzimiz, soʻm'},buyer:{one:'xaridor',got:'Olgan tuxum',debt:'Uning qarzi',open:'Boshlangʻich qarzi, soʻm'}};
 const itemName=id=>((ST&&ST.cfg.items.find(i=>i.id===id))||{}).name||id;
 const L=c=>ledger(c,EN,ST?ST.recs:[],CT.pays,ST?ST.cfg:{items:[]});
@@ -82,25 +86,60 @@ function render(){
  $('hOwe').textContent=money(owe);$('hDue').textContent=money(due);$('hPaid').textContent=money(paidM);
  const S=kind==='supplier',lb=LBL[kind],R=all.filter(x=>x.c.kind===kind).sort((a,b)=>b.l.debt-a.l.debt||a.c.name.localeCompare(b.c.name));
  $('lTitle').textContent=S?'Yem yetkazuvchilar':'Tuxum xaridorlari';
- $('lHead').innerHTML=`<tr><th class="l">Ismi</th><th class="l dsk">${S?'Nima yetkazadi':'Haftada'}</th><th>${lb.got}</th><th>Toʻlangan</th><th>${lb.debt}</th></tr>`;
- $('lRows').innerHTML=R.length?R.map(({c,l})=>`<tr class="pick" data-id="${c.id}"><td class="l"><a class="nm" href="/hamkorlar/${c.id}"><b>${esc(c.name)}</b></a>${c.note?`<span style="display:block;font-size:12px;color:var(--mut)">${esc(c.note)}</span>`:''}</td><td class="items dsk">${S?esc((c.items||[]).map(itemName).join(', ')||'—'):(wdStr(c)||(c.days?c.days+' kunlik':'—'))}</td><td>${l.got?fmt(l.got):'—'}</td><td>${l.paid?fmt(l.paid):'—'}</td><td class="${l.debt>0?'neg':''}"><b>${fmt(l.debt)}</b></td></tr>`).join('')
+ $('lHead').innerHTML=S?`<tr><th class="l">Ismi</th><th class="l dsk">Nima yetkazadi</th><th>Keltirgan</th><th>Toʻlangan</th><th>Bizning qarzimiz</th></tr>`
+  :`<tr><th class="l">Ismi</th><th class="l dsk">Kunlari</th><th>Shu oy<span class="dsk">, klitka</span></th><th class="dsk">Toʻlagan</th><th>Qarzi</th></tr>`;
+ const kl=id=>buys(id).filter(e=>e.date.slice(0,7)===mk).reduce((a,e)=>a+(e.qty||0),0);
+ $('lRows').innerHTML=R.length?R.map(({c,l})=>`<tr class="pick" data-id="${c.id}"><td class="l"><b>${esc(c.name)}</b>${c.note?`<span style="display:block;font-size:12px;color:var(--mut)">${esc(c.note)}</span>`:''}</td><td class="items dsk">${S?esc((c.items||[]).map(itemName).join(', ')||'—'):(wdStr(c)||(c.days?c.days+' kunlik':'—'))}</td>${S?`<td>${l.got?fmt(l.got):'—'}</td><td>${l.paid?fmt(l.paid):'—'}</td>`:`<td>${kl(c.id)?fmt(kl(c.id)):'—'}</td><td class="dsk">${l.paid?fmt(l.paid):'—'}</td>`}<td class="${l.debt>0?'neg':''}"><b>${fmt(l.debt)}</b></td></tr>`).join('')
   :`<tr><td colspan="5" class="empty">Hali ${lb.one} qoʻshilmagan</td></tr>`;
  const s=f=>R.reduce((a,x)=>a+x.l[f],0);
- $('lFoot').innerHTML=R.length?`<tr><td class="l">Jami</td><td class="dsk"></td><td>${fmt(s('got'))}</td><td>${fmt(s('paid'))}</td><td>${fmt(s('debt'))}</td></tr>`:'';
+ $('lFoot').innerHTML=R.length?`<tr><td class="l">Jami</td><td class="dsk"></td><td>${S?fmt(s('got')):fmt(R.reduce((a,x)=>a+kl(x.c.id),0))}</td><td${S?'':' class="dsk"'}>${fmt(s('paid'))}</td><td>${fmt(s('debt'))}</td></tr>`:'';
  const od=[...new Set(R.map(x=>x.c.openDate))];
- $('lNote').innerHTML=`Qarz = boshlangʻich qarz (${od.map(dayLabel).join(', ')||'—'} holatiga) + shundan keyin ${S?'kelgan yem (kg × partiya narxi)':'sotilgan tuxum'} − toʻlovlar. Qatorni bossangiz, alohida sahifada barcha oldi-berdisi ochiladi.`+
+ $('lNote').innerHTML=`Qarz = boshlangʻich qarz (${od.map(dayLabel).join(', ')||'—'} holatiga) + shundan keyin ${S?'kelgan yem (kg × partiya narxi)':'sotilgan tuxum'} − toʻlovlar. Qatorni bossangiz, oldi-berdisi chiqadi.`+
   (S&&R.some(x=>x.l.est)?' <b>~</b> — partiya narxi kiritilmagan, ombordagi joriy narx olingan.':'');
  
 }
 // ---------- Boshqaruv ----------
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{kind=b.dataset.k;document.querySelectorAll('[data-k]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
-$('lRows').addEventListener('click',e=>{const r=e.target.closest('[data-id]');if(r&&!e.target.closest('a'))location.href='/hamkorlar/'+r.dataset.id});
+$('lRows').addEventListener('click',e=>{const r=e.target.closest('[data-id]');if(r)ctDlg(r.dataset.id)});
+// ---------- Hamkor oynasi: qarz, oldi-berdi va tarix — roʻyxat koʻrinishida ----------
+function ctDlg(id){
+ const c=CT.contacts.find(x=>x.id===id);if(!c)return;
+ const S=c.kind==='supplier',cfg=ST?ST.cfg:{items:[]},l=L(c);
+ const lp=CT.pays.filter(p=>p.contact===c.id).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const chips=[c.phone&&`📞 <a href="tel:${esc(c.phone.replace(/\s/g,''))}">${esc(c.phone)}</a>`,c.note&&esc(c.note),
+  S?(c.items||[]).length&&'Yetkazadi: '+esc(c.items.map(itemName).join(', ')):wdStr(c)&&'Tuxum oladi: '+wdStr(c)].filter(Boolean);
+ let b=chips.length?`<div class="chips">${chips.map(x=>`<span>${x}</span>`).join('')}</div>`:'';
+ b+=lsec('Qisqacha')+
+  lrow(S?'Keltirgan yemi':'Olgan tuxumi',dayLabel(c.openDate)+' dan beri',money(l.got))+
+  lrow(S?'Biz toʻladik':'U toʻladi',lp?'oxirgi toʻlov: '+dayLabel(lp.date):'hali toʻlov yoʻq',money(l.paid))+
+  lrow('Boshlangʻich qarz',dayLabel(c.openDate)+' ertalab',money(c.open||0));
+ // Oldi-berdi: yangisi tepada, har qatorda qarz qoldigʻi (xaridorda — tuxum olish tarixidan keyin)
+ let ob=lsec('Oldi-berdi (qarz hisobi)',l.rows.length+' ta');
+ ob+=[...l.rows].reverse().map(r=>lrow(esc(r.name),[dayLabel(r.date),r.qty?fq(r.qty)+' '+(r.unit||'')+(r.price?' × '+fmt(r.price):''):'',r.note&&esc(r.note)].filter(Boolean).join(' · '),
+  `<span class="${r.t==='pay'?'pos':''}">${(r.amount<0?'−':'+')+fmt(Math.abs(r.amount))}</span>`,'qarz: '+fmt(r.bal))).join('')||'<p class="empty">Hali harakat yoʻq</p>';
+ if(S){
+  const R=(ST?ST.recs:[]).filter(r=>r.supplier===c.id),by={};
+  for(const r of R){const o=by[r.item]=by[r.item]||{n:0,kg:0,sum:0,last:r.date};o.n++;o.kg+=r.kg;o.sum+=inSum(r,cfg);if(r.date>o.last)o.last=r.date}
+  b+=lsec('Keltirgan yemi — mahsulotlar',fmt(R.reduce((a,r)=>a+r.kg,0))+' kg');
+  b+=ob;
+  b+=Object.entries(by).sort((a,b)=>b[1].sum-a[1].sum).map(([i,o])=>lrow(esc(itemName(i)),`${o.n} marta · oʻrtacha ${fmt(o.sum/o.kg)} soʻm/kg · oxirgi ${dayLabel(o.last)}`,fmt(o.kg)+' kg',fmt(o.sum)+' soʻm','/ombor?i='+encodeURIComponent(i))).join('')||'<p class="empty">Kelgan yemda bu yetkazuvchi tanlanmagan</p>';
+ }else{
+  // Tuxum olish tarixi (1-dekabrdan) — 12-dekabrgacha boʻlganlari qarzga qoʻshilmaydi (kulrang)
+  const T=buys(c.id).sort((a,b)=>b.date.localeCompare(a.date)),kl=T.reduce((a,e)=>a+(e.qty||0),0);
+  b+=lsec('Tuxum olish tarixi — '+dayLabel(H0)+' dan',fmt(kl)+' klitka');
+  b+=T.map(e=>lrow(dayLabel(e.date)+', '+WD[parseISO(e.date).getDay()],(e.qty?fmt(e.amount/e.qty)+' soʻmdan':'')+(e.date<c.openDate?' · qarzga qoʻshilmagan ('+dayLabel(c.openDate)+'gacha)':''),fmt(e.qty||0)+' klitka',fmt(e.amount)+' soʻm','')).join('')||'<p class="empty">Hali tuxum olmagan</p>';
+  b+=ob;
+ }
+ lstOpen((S?'Yem yetkazuvchi':'Tuxum xaridori')+' · '+esc(c.name),money(l.debt),S?'bizning qarzimiz':'uning bizga qarzi',b,
+  `<span>${S?'Toʻlov qilish — admin panelda':'Toʻlov kiritish — admin panelda'}</span><b class="${l.debt>0?'neg':''}">${money(l.debt)}</b>`);
+}
 async function load(){
  try{
   const [ct,st]=await Promise.all([getContacts(),getStock()]);
-  const from=ct.contacts.map(c=>c.openDate).sort()[0]||today;
+  const from=['2026-12-01',...ct.contacts.map(c=>c.openDate)].sort()[0];
   CT=ct;ST=st;EN=from<=today?await getEntries(from,today):[];
   render();$('err').hidden=true;
+  if(openId){const c=CT.contacts.find(x=>x.id===openId);if(c){if(c.kind!==kind){kind=c.kind;document.querySelectorAll('[data-k]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===kind));render()}ctDlg(openId)}openId=null}
  }catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
 }
 (async()=>{

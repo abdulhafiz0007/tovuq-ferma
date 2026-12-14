@@ -631,7 +631,8 @@ $('rnext').onclick=()=>ri<RM.length-1&&repShow(ri+1);
 async function load(){
  const now=new Date(),today=iso(now);
  // 3 oy oldindan: oʻtgan oy ish haqi keyingi oyda toʻlanishi va taxminiy summa uchun
- const from=iso(new Date(now.getFullYear(),now.getMonth()-3,1));
+ // Qarzlar 1-dekabrdan hisoblanadi (xaridorlar) — shuning uchun yozuvlar kamida shu sanadan yuklanadi
+ const from=[iso(new Date(now.getFullYear(),now.getMonth()-3,1)),'2026-12-01'].sort()[0];
  try{
   const [e,l,st,ct,sa,ks]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null),getContacts().catch(()=>null),getJSON(`/api/sales?from=${addDays(today,-60)}&to=${today}`).catch(()=>null),getKassa().catch(()=>null)]);
   E=e;LAY=l;ST=st;CT=ct;KS=ks;SALES=(sa&&sa.sales)||[];EFROM=from;actual();layInit();omborInit();kassaInit();qarzInit();trendInit();repInit();

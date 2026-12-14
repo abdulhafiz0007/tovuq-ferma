@@ -1,4 +1,8 @@
 {
+  "redirects": [
+    { "source": "/hamkorlar/:id", "destination": "/hamkorlar?id=:id", "permanent": false },
+    { "source": "/ombor/:id((?!admin$).+)", "destination": "/ombor?i=:id", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/yigim", "destination": "/yigim.html" },
@@ -10,8 +14,6 @@
     { "source": "/ombor/admin", "destination": "/ombor-admin.html" },
     { "source": "/yem", "destination": "/yem.html" },
     { "source": "/hamkorlar", "destination": "/hamkorlar.html" },
-    { "source": "/hamkorlar/:id", "destination": "/hamkor.html" },
-    { "source": "/ombor/:id", "destination": "/ombor-item.html" },
     { "source": "/kassa", "destination": "/kassa.html" },
     { "source": "/api/(.*)", "destination": "/api" }
   ]
