@@ -91,7 +91,7 @@ function render(){
  const S=kind==='supplier',lb=LBL[kind],R=all.filter(x=>x.c.kind===kind).sort((a,b)=>b.l.debt-a.l.debt||a.c.name.localeCompare(b.c.name));
  $('lTitle').textContent=S?'Yem yetkazuvchilar':'Tuxum xaridorlari';
  $('lHead').innerHTML=`<tr><th class="l">Ismi</th><th class="l dsk">${S?'Nima yetkazadi':'Haftada'}</th><th>${lb.got}</th><th>Toʻlangan</th><th>${lb.debt}</th></tr>`;
- $('lRows').innerHTML=R.length?R.map(({c,l})=>`<tr class="pick${sel===c.id?' sel':''}" data-id="${c.id}"><td class="l"><b>${esc(c.name)}</b>${c.note?`<span style="display:block;font-size:12px;color:var(--mut)">${esc(c.note)}</span>`:''}</td><td class="items dsk">${S?esc((c.items||[]).map(itemName).join(', ')||'—'):(c.days?c.days+' kunlik':'—')}</td><td>${l.got?fmt(l.got):'—'}</td><td>${l.paid?fmt(l.paid):'—'}</td><td class="${l.debt>0?'neg':''}"><b>${fmt(l.debt)}</b></td></tr>`).join('')
+ $('lRows').innerHTML=R.length?R.map(({c,l})=>`<tr class="pick${sel===c.id?' sel':''}" data-id="${c.id}"><td class="l"><b>${esc(c.name)}</b>${c.note?`<span style="display:block;font-size:12px;color:var(--mut)">${esc(c.note)}</span>`:''}</td><td class="items dsk">${S?esc((c.items||[]).map(itemName).join(', ')||'—'):(wdStr(c)||(c.days?c.days+' kunlik':'—'))}</td><td>${l.got?fmt(l.got):'—'}</td><td>${l.paid?fmt(l.paid):'—'}</td><td class="${l.debt>0?'neg':''}"><b>${fmt(l.debt)}</b></td></tr>`).join('')
   :`<tr><td colspan="5" class="empty">Hali ${lb.one} qoʻshilmagan</td></tr>`;
  const s=f=>R.reduce((a,x)=>a+x.l[f],0);
  $('lFoot').innerHTML=R.length?`<tr><td class="l">Jami</td><td class="dsk"></td><td>${fmt(s('got'))}</td><td>${fmt(s('paid'))}</td><td>${fmt(s('debt'))}</td></tr>`:'';
@@ -105,7 +105,7 @@ function renderDetail(){
  $('dCard').hidden=!c;if(!c)return;
  const S=c.kind==='supplier',lb=LBL[c.kind],l=L(c);
  $('dName').textContent=c.name;
- $('dInfo').innerHTML=[c.phone&&`📞 <a href="tel:${esc(c.phone.replace(/\s/g,''))}">${esc(c.phone)}</a>`,c.note&&esc(c.note),S?(c.items||[]).length&&'Yetkazadi: '+esc(c.items.map(itemName).join(', ')):c.days&&`Haftada ${c.days} kunlik tuxum oladi`].filter(Boolean).join(' · ');
+ $('dInfo').innerHTML=[c.phone&&`📞 <a href="tel:${esc(c.phone.replace(/\s/g,''))}">${esc(c.phone)}</a>`,c.note&&esc(c.note),S?(c.items||[]).length&&'Yetkazadi: '+esc(c.items.map(itemName).join(', ')):(wdStr(c)?'Tuxum oladi: '+wdStr(c):c.days&&`Haftada ${c.days} kunlik tuxum oladi`)].filter(Boolean).join(' · ');
  $('dTiles').innerHTML=`<div class="tile"><span>${S?'Keltirgan yemi':'Olgan tuxumi'} (${dayLabel(c.openDate)} dan)</span><b>${fmt(l.got)}</b></div><div class="tile ok"><span>${S?'Biz toʻladik':'U toʻladi'}</span><b>${fmt(l.paid)}</b></div><div class="tile ${l.debt>0?'bad':''}"><span>${lb.debt}</span><b>${fmt(l.debt)}</b></div>`;
  const rows=[{date:c.openDate,name:'Boshlangʻich qarz',amount:null,bal:c.open||0},...l.rows].reverse();
  $('dRows').innerHTML=rows.map(r=>`<tr><td class="l">${dayLabel(r.date)}</td><td class="l">${esc(r.name)}${r.note?`<span style="display:block;font-size:12px;color:var(--mut);white-space:normal">${esc(r.note)}</span>`:''}</td><td class="dsk">${r.qty?fq(r.qty)+' '+esc(r.unit||''):''}</td><td class="dsk">${r.price?(r.est?'<span class="meta">~</span>':'')+fmt(r.price):''}</td><td class="${r.t==='pay'?'pos':''}">${r.amount==null?'':(r.amount<0?'−':'+')+fmt(Math.abs(r.amount))}</td><td><b class="${r.bal>0?'neg':''}">${fmt(r.bal)}</b></td></tr>`).join('');

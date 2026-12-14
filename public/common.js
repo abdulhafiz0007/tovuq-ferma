@@ -42,6 +42,8 @@ const short = n => {
 const MO = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
 const MOS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 const WD = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
+// Xaridor qaysi kunlari tuxum oladi (dushanbadan boshlab): «dushanba, seshanba, juma»
+const wdStr = c => [1, 2, 3, 4, 5, 6, 0].filter(d => (c.wd || []).includes(d)).map(d => WD[d]).join(', ');
 const pad = n => String(n).padStart(2, '0');
 const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };

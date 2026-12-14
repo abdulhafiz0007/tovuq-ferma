@@ -448,11 +448,14 @@ function layShow(i){
   tile('Chiqqan klitka',(d.trays!=null?fmt(d.trays):fq(d.eggs/30))+'<small>klitka</small>')+
   tile('Tuxum berish',pctStr(d.pct),'hl');
  // Yigʻim sahifasida kiritilgan: shu kuni kimga necha klitka ketdi
- const sl=SALES.find(x=>x.date===d.date),it=sl?Object.entries(sl.items).sort((a,b)=>b[1]-a[1]):[];
+ const sl=SALES.find(x=>x.date===d.date),it=sl?Object.entries(sl.items).sort((a,b)=>b[1]-a[1]):[],rt=(sl&&sl.retail)||[];
  const trays=d.trays!=null?d.trays:Math.floor(d.eggs/30),sold=it.reduce((a,[,v])=>a+v,0);
+ const rb=rt.filter(r=>r.kind==='tuxum').reduce((a,r)=>a+r.q,0),left=trays-sold-rb-(d.broken||0);
  const cn=id=>((CT&&CT.contacts.find(c=>c.id===id))||{}).name||id;
- $('lsale').hidden=!it.length;
- $('lsale').innerHTML=it.length?`<h3>Kimga ketdi</h3><div class="ls">${it.map(([k,v])=>`<span>${esc(cn(k))}<b>${fmt(v)}</b></span>`).join('')}<span class="t">Jami ketdi<b>${fmt(sold)}</b></span><span>Qoldi<b class="${trays-sold<0?'neg':''}">${fmt(trays-sold)}</b></span></div>`:'';
+ const PN={oylik:'oyligidan',qarz:'qarzga'};
+ $('lsale').hidden=!it.length&&!rt.length;
+ $('lsale').innerHTML=it.length||rt.length?`<h3>Kimga ketdi</h3><div class="ls">${it.map(([k,v])=>`<span>${esc(cn(k))}<b>${fmt(v)}</b></span>`).join('')}<span class="t">Optom<b>${fmt(sold)}</b></span><span>Maydalab<b>${fmt(rb)}</b></span><span>Siniq<b>${fmt(d.broken||0)}</b></span><span>Qoldi<b class="${left<0?'neg':''}">${fmt(left)}</b></span></div>`+
+  (rt.length?`<h3 style="margin-top:12px">Maydalab sotilgan</h3><div class="ls">${rt.map(r=>`<span>${esc(r.who)}${r.kind==='siniq'?' · siniq':''}${PN[r.pay]?' · '+PN[r.pay]:''}<b>${fmt(r.q)}</b></span>`).join('')}</div>`:''):'';
 }
 $('lday').onchange=()=>layShow(+$('lday').value);
 $('lprev').onclick=()=>li>0&&layShow(li-1);

@@ -403,31 +403,64 @@ async function eggPriceAt(date, prices) {
   // Narx hali qoʻyilmagan: oxirgi qoʻlda kiritilgan tuxum sotuvining 1 klitka narxi (shu va oldingi 2 oy)
   const m0 = date.slice(0, 7), ms = [m0]; let [y, mo] = m0.split('-').map(Number);
   for (let i = 0; i < 2; i++) { if (--mo < 1) { mo = 12; y--; } ms.push(y + '-' + String(mo).padStart(2, '0')); }
-  const L = (await getEntries(ms)).filter(e => e.cat === 'tuxum' && e.qty > 0 && e.auto !== 'sale' && e.date <= date).sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts);
+  const L = (await getEntries(ms)).filter(e => e.cat === 'tuxum' && e.qty > 0 && !e.auto && e.date <= date).sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts);
   return L.length ? Math.round(L[0].amount / L[0].qty) : null;
 }
 // Shu kungi avtomatik tuxum sotuvlarini yigʻim yozuviga moslash; feleka (tuxum soniga bogʻliq) ham qayta hisoblanadi
+// Maydalab sotilgan (retail): [{who, q, kind: 'tuxum'|'siniq', pay: 'naqd'|'oylik'|'qarz', price?}] — har biri alohida kirim (auto: 'retail'),
+// izohida kimga ketgani; naqd boʻlsa kassaga tushadi. Narx: qatorda yozilgani, boʻlmasa butun — shu kungi narx, siniq — SINIQ_PRICE.
+const SINIQ_PRICE = Number(process.env.SINIQ_PRICE) || 20000;
+const PAY_NOTE = { oylik: 'oyligidan ushlanadi', qarz: 'qarzga' };
 async function syncSales(date, all) {
   all = all || await getSalesAll();
-  const rec = all.sales.find(x => x.date === date), items = rec ? rec.items : {};
+  const rec = all.sales.find(x => x.date === date), items = rec ? rec.items : {}, retail = (rec && rec.retail) || [];
   const day = (await getEntries([date.slice(0, 7)])).filter(e => e.date === date), auto = day.filter(e => e.auto === 'sale');
-  const price = Object.keys(items).length ? await eggPriceAt(date, all.prices) : null;
-  if (Object.keys(items).length && !price) return false; // narx yoʻq — eski yozuvlarga tegilmaydi
+  const needDaily = Object.keys(items).length || retail.some(r => r.kind === 'tuxum' && !r.price);
+  const price = needDaily ? await eggPriceAt(date, all.prices) : null;
+  if (needDaily && !price) return false; // narx yoʻq — eski yozuvlarga tegilmaydi
   for (const e of auto) if (!items[e.contact]) await delEntry(e.id);
   for (const [c, q] of Object.entries(items)) {
     const ex = auto.find(e => e.contact === c), amount = Math.round(q * price);
     if (!ex || ex.qty !== q || ex.amount !== amount)
       await putEntry({ date, type: 'in', cat: 'tuxum', amount, qty: q, period: null, contact: c, note: '', auto: 'sale', id: ex ? ex.id : newId(date), ts: Date.now() });
   }
+  // Maydalab: tartib boʻyicha mavjud yozuvlarni qayta ishlatamiz, ortiqchasini oʻchiramiz
+  const old = day.filter(e => e.auto === 'retail').sort((a, b) => (a.ri ?? 0) - (b.ri ?? 0));
+  for (let i = 0; i < retail.length; i++) {
+    const r = retail[i], p = r.price || (r.kind === 'siniq' ? SINIQ_PRICE : price);
+    const note = [r.who, PAY_NOTE[r.pay]].filter(Boolean).join(' · ');
+    const e = { date, type: 'in', cat: r.kind, amount: Math.round(r.q * p), qty: r.q, period: null, ...(r.pay === 'naqd' ? { cash: 'naqd' } : {}),
+      note, auto: 'retail', ri: i, pay: r.pay, id: old[i] ? old[i].id : newId(date), ts: Date.now() };
+    const o = old[i];
+    if (!o || o.cat !== e.cat || o.qty !== e.qty || o.amount !== e.amount || o.note !== e.note || o.cash !== e.cash || o.ri !== i) await putEntry(e);
+  }
+  for (const e of old.slice(retail.length)) await delEntry(e.id);
   await syncSafe(date);
   return true;
+}
+function cleanRetail(list) {
+  if (!Array.isArray(list)) return [];
+  if (list.length > 40) return 'Juda koʻp qator';
+  const out = [];
+  for (const x of list) {
+    const q = Number(x && x.q);
+    if (!q) continue;
+    if (!Number.isInteger(q) || q < 0 || q > 1e5) return 'Klitka soni notoʻgʻri';
+    const who = String(x.who || '').trim().slice(0, 60);
+    if (!who) return 'Maydalab sotilganda kimga ketganini yozing';
+    const kind = x.kind === 'siniq' ? 'siniq' : 'tuxum', pay = ['naqd', 'oylik', 'qarz'].includes(x.pay) ? x.pay : 'naqd';
+    const price = x.price == null || x.price === '' ? null : Math.round(Number(x.price));
+    if (price !== null && (!(price > 0) || price > 1e7)) return 'Narx notoʻgʻri';
+    out.push({ who, q, kind, pay, ...(price ? { price } : {}) });
+  }
+  return out;
 }
 app.get('/api/sales', async (req, res) => {
   const { from, to } = req.query;
   try {
     const a = await getSalesAll();
     res.json({ sales: a.sales.filter(x => (!validDate(from) || x.date >= from) && (!validDate(to) || x.date <= to)).sort((x, y) => x.date.localeCompare(y.date)),
-      prices: a.prices.sort((x, y) => x.date.localeCompare(y.date)) });
+      prices: a.prices.sort((x, y) => x.date.localeCompare(y.date)), siniq: SINIQ_PRICE });
   } catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
 });
 // Ishchi (yoki admin): shu kuni kimga necha klitka ketdi. Ishchi — oxirgi 7 kun, admin — istalgan kun.
@@ -442,8 +475,10 @@ app.put('/api/wsales/:date', authW, async (req, res) => {
       if (!Number.isInteger(v) || v < 0 || v > 1e6) return res.status(400).json({ error: 'Klitka soni notoʻgʻri' });
       items[k] = v;
     }
-    const r = { date, items, by: adm ? 'admin' : 'ishchi', ts: Date.now() };
-    if (Object.keys(items).length) await putH('sales', date, r); else await delH('sales', date);
+    const retail = cleanRetail((req.body || {}).retail);
+    if (typeof retail === 'string') return res.status(400).json({ error: retail });
+    const r = { date, items, retail, by: adm ? 'admin' : 'ishchi', ts: Date.now() };
+    if (Object.keys(items).length || retail.length) await putH('sales', date, r); else await delH('sales', date);
     const ok = await syncSales(date);
     res.json({ ...r, priced: ok });
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
@@ -744,16 +779,27 @@ const CT_SEED = [
 const CFILE = path.join(path.dirname(FILE), 'contacts.json');
 const readCF = () => { try { return JSON.parse(fs.readFileSync(CFILE, 'utf8')); } catch { return null; } };
 const writeCF = d => { fs.mkdirSync(path.dirname(CFILE), { recursive: true }); fs.writeFileSync(CFILE, JSON.stringify(d)); };
+// 2026-12-14 foydalanuvchi aytgan jadval: Du, Se, Ju — Muxammadjon; Chor — Otabek; Pay, Yak — Jahongir; Shan — Ixtiyor.
+// Faqat BIR MARTA qoʻyiladi (ferma:contacts:wd), keyin admin panelda oʻzgartiriladi.
+const CT_WD = { muxammadjon: [1, 2, 5], otabek: [3], jahongir: [0, 4], ixtiyor: [6] };
+const withWd = c => CT_WD[c.id] && !c.wd ? { ...c, wd: CT_WD[c.id], days: CT_WD[c.id].length } : c;
 async function getCt() {
   if (R_URL && R_TOKEN) {
     if ((await redis(['SET', 'ferma:contacts:seeded', '1', 'NX'])) === 'OK')
       await redis(['HSET', 'ferma:contacts', ...CT_SEED.flatMap(c => [c.id, JSON.stringify(c)])]);
-    const [c, p] = await pipeline([['HGETALL', 'ferma:contacts'], ['HGETALL', 'ferma:pays']]);
+    let [c, p, wdDone] = await pipeline([['HGETALL', 'ferma:contacts'], ['HGETALL', 'ferma:pays'], ['GET', 'ferma:contacts:wd']]);
     const vals = a => { const o = []; for (let i = 1; i < (a || []).length; i += 2) o.push(JSON.parse(a[i])); return o; };
-    return { contacts: vals(c), pays: vals(p) };
+    let cs = vals(c);
+    if (!wdDone && (await redis(['SET', 'ferma:contacts:wd', '1', 'NX'])) === 'OK') {
+      const upd = cs.map(withWd).filter((x, i) => x !== cs[i]);
+      if (upd.length) await redis(['HSET', 'ferma:contacts', ...upd.flatMap(x => [x.id, JSON.stringify(x)])]);
+      cs = cs.map(withWd);
+    }
+    return { contacts: cs, pays: vals(p) };
   }
   let d = readCF();
   if (!d) { d = { contacts: Object.fromEntries(CT_SEED.map(c => [c.id, c])), pays: {} }; writeCF(d); }
+  if (!d.wdDone) { for (const k in d.contacts) d.contacts[k] = withWd(d.contacts[k]); d.wdDone = 1; writeCF(d); }
   return { contacts: Object.values(d.contacts), pays: Object.values(d.pays) };
 }
 async function putCt(c) {
@@ -789,9 +835,11 @@ function cleanCt(b, old) {
     const items = Array.isArray(b.items) ? b.items.filter(x => /^[a-z_]{1,20}$/.test(x)).slice(0, 40) : [];
     c.items = [...new Set(items)];
   } else {
-    const days = Number(b.days || 0);
+    // wd: qaysi hafta kunlari oladi (0 = yakshanba … 6 = shanba); days = shu kunlar soni
+    const wd = Array.isArray(b.wd) ? [...new Set(b.wd.map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort() : (old && old.wd) || [];
+    const days = wd.length || Number(b.days || 0);
     if (!Number.isInteger(days) || days < 0 || days > 7) return 'Haftada necha kunlik — 0–7';
-    c.days = days;
+    c.days = days; c.wd = wd;
   }
   return c;
 }

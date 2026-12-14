@@ -159,7 +159,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
    <div class="form-grid">
     <div><label for="ctName">Ismi *</label><input id="ctName" maxlength="60" required></div>
     <div><label for="ctPhone">Telefon</label><input id="ctPhone" maxlength="40" inputmode="tel"></div>
-    <div id="ctDaysBox"><label for="ctDays">Haftada necha kunlik oladi</label><input id="ctDays" inputmode="numeric" placeholder="0–7"></div>
+    <div class="wide" id="ctDaysBox"><label>Qaysi kunlari oladi</label><div id="ctWd" style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px"></div></div>
     <div><label for="ctOpen" id="ctOpenL">Boshlangʻich qarz, soʻm</label><input id="ctOpen" inputmode="decimal" placeholder="0"></div>
     <div><label for="ctOpenDate">… shu sana ertalab holatiga</label><input id="ctOpenDate" type="date"></div>
     <div class="wide"><label for="ctNote">Izoh</label><input id="ctNote" maxlength="200"></div>
@@ -350,7 +350,7 @@ function render(){
    <td>${e.qty!=null?fq(e.qty)+' '+u:'<span class="meta">—</span>'}</td>
    <td class="${e.type==='in'?'pos':''}">${e.type==='in'?'+':'−'}${fmt(e.amount)}</td>
    <td class="l wrap">${e.cash?'<span class="meta" title="Kassadan">💵 </span>':''}${e.contact?`<b style="color:var(--ink)">${esc(buyerName(e.contact)||'?')}</b>${e.note?' · ':''}`:''}${esc(e.note||'')}</td>
-   <td>${e.auto==='sale'?'<span class="meta" title="Yigʻim sahifasidan avtomatik — oʻsha yerda oʻzgartiriladi">yigʻimdan</span>':`<button class="ico" data-ed="${e.id}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-del="${e.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button>`}</td></tr>`;
+   <td>${e.auto==='sale'||e.auto==='retail'?'<span class="meta" title="Yigʻim sahifasidan avtomatik — oʻsha yerda oʻzgartiriladi">yigʻimdan</span>':`<button class="ico" data-ed="${e.id}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-del="${e.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button>`}</td></tr>`;
  }
  $('rows').innerHTML=h;
  $('rows').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>edit(b.dataset.ed));
@@ -438,7 +438,7 @@ let ctEdit=null,ctKind='supplier';
 const itemNm=id=>((SCFG&&SCFG.items.find(i=>i.id===id))||{}).name||id;
 function renderCts(){
  const C=[...CTS.contacts].sort((a,b)=>a.kind.localeCompare(b.kind)*-1||a.name.localeCompare(b.name));
- $('ctRows').innerHTML=C.map(c=>`<tr><td class="l"><b>${esc(c.name)}</b></td><td class="l">${c.kind==='supplier'?'yetkazuvchi':'xaridor'}</td><td class="l">${esc(c.phone||'')}</td><td class="l wrap">${esc([c.note,c.kind==='supplier'?(c.items||[]).map(itemNm).join(', '):c.days?'haftada '+c.days+' kunlik':''].filter(Boolean).join(' · '))}</td><td>${c.open?fmt(c.open):'—'}<span style="display:block;font-size:11px;color:var(--mut)">${dayLabel(c.openDate)}</span></td><td><button type="button" class="ico" data-cte="${c.id}" title="Tahrirlash" aria-label="Tahrirlash">✎</button></td></tr>`).join('');
+ $('ctRows').innerHTML=C.map(c=>`<tr><td class="l"><b>${esc(c.name)}</b></td><td class="l">${c.kind==='supplier'?'yetkazuvchi':'xaridor'}</td><td class="l">${esc(c.phone||'')}</td><td class="l wrap">${esc([c.note,c.kind==='supplier'?(c.items||[]).map(itemNm).join(', '):(c.wd||[]).length?[1,2,3,4,5,6,0].filter(d=>c.wd.includes(d)).map(d=>WD[d]).join(', '):c.days?'haftada '+c.days+' kunlik':''].filter(Boolean).join(' · '))}</td><td>${c.open?fmt(c.open):'—'}<span style="display:block;font-size:11px;color:var(--mut)">${dayLabel(c.openDate)}</span></td><td><button type="button" class="ico" data-cte="${c.id}" title="Tahrirlash" aria-label="Tahrirlash">✎</button></td></tr>`).join('');
 }
 function ctOpenForm(c,k){
  ctEdit=c?c.id:null;ctKind=c?c.kind:k;const S=ctKind==='supplier';
@@ -446,7 +446,7 @@ function ctOpenForm(c,k){
  $('ctName').value=c?c.name:'';$('ctPhone').value=c?c.phone||'':'';$('ctNote').value=c?c.note||'':'';
  $('ctOpen').value=c&&c.open?fq(c.open):'';$('ctOpenDate').value=c?c.openDate:today;
  $('ctOpenL').textContent=S?'Boshlangʻich qarzimiz, soʻm':'Boshlangʻich qarzi, soʻm';
- $('ctDaysBox').hidden=S;$('ctDays').value=c&&c.days?c.days:'';$('ctItemsBox').hidden=!S;
+ $('ctDaysBox').hidden=S;$('ctWd').innerHTML=[1,2,3,4,5,6,0].map(d=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" value="${d}" style="width:auto;min-height:0"${c&&(c.wd||[]).includes(d)?' checked':''}> ${WD[d]}</label>`).join('');$('ctItemsBox').hidden=!S;
  $('ctItems').innerHTML=SCFG?stockItems(SCFG).map(i=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" value="${i.id}" style="width:auto;min-height:0"${c&&(c.items||[]).includes(i.id)?' checked':''}> ${esc(i.name)}</label>`).join(''):'';
  $('ctDel').hidden=!c;$('ctMsg').textContent='';$('ctName').focus();
 }
@@ -456,7 +456,7 @@ $('ctCancel').onclick=()=>{$('ctForm').hidden=true};
 $('ctForm').onsubmit=async ev=>{
  ev.preventDefault();$('ctMsg').textContent='';
  const b={kind:ctKind,name:$('ctName').value,phone:$('ctPhone').value,note:$('ctNote').value,open:num($('ctOpen'))||0,openDate:$('ctOpenDate').value||today,
-  items:[...$('ctItems').querySelectorAll('input:checked')].map(x=>x.value),days:Math.round(num($('ctDays'))||0)};
+  items:[...$('ctItems').querySelectorAll('input:checked')].map(x=>x.value),wd:[...$('ctWd').querySelectorAll('input:checked')].map(x=>+x.value)};
  try{await aapi(ctEdit?'/api/contacts/'+ctEdit:'/api/contacts',ctEdit?'PUT':'POST',b);toast('Saqlandi');$('ctForm').hidden=true;await loadMoney()}
  catch(e){$('ctMsg').textContent=e.message}
 };
