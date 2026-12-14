@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3D5A6C">
+<meta name="robots" content="noindex">
+<title>Ombor mahsuloti</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+:root{--hero:#3D5A6C}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hero:#2A4250}}
+:root[data-theme="dark"]{--hero:#2A4250}
+.brand i{background:var(--hero)}
+.err{background:var(--rbg);color:var(--r);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.hero .side b{white-space:nowrap}
+.hero .side b small{display:inline;font-size:13px;font-weight:500;opacity:.85;margin-left:3px}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));margin:4px 0 4px}
+.tile{background:var(--soft);border-radius:10px;padding:11px 13px;min-width:0}
+.tile span{font-size:12px;color:var(--mut)}
+.tile b{display:block;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile b small{font-size:12px;font-weight:500;color:var(--mut);margin-left:3px}
+.tile.hl{background:var(--gbg)}.tile.hl b{color:var(--g)}
+.tile.bad{background:var(--rbg)}.tile.bad b{color:var(--r)}
+.sups{display:flex;flex-wrap:wrap;gap:8px}
+.sups a{background:var(--soft);border-radius:8px;padding:7px 11px;font-size:14px;color:inherit;text-decoration:none}
+.sups a:hover{background:var(--line)}
+.sups a small{display:block;font-size:12px;color:var(--mut)}
+tfoot td{font-weight:700;border-bottom:0}
+td .sub{display:block;font-size:12px;color:var(--mut);white-space:normal}
+@media (min-width:601px){td .sub{display:none}}
+td.bar{width:40%;min-width:90px}
+td.bar i{display:block;height:10px;border-radius:5px;background:var(--hero);opacity:.75}
+td.bar i.j{background:var(--y)}
+@media (max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.dsk{display:none}.hero .side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="in">
+  <div class="brand"><i aria-hidden="true">▤</i><div id="bName">Mahsulot<small>Yem ombori</small></div></div>
+  <a class="btn ghost" href="/ombor">← Ombor</a>
+ </div>
+</header>
+<main>
+<div class="err" id="err" role="alert" hidden></div>
+
+<section class="hero">
+ <div><small>Omborda qoldi</small><div class="big" id="hLeft">—</div><small id="hVal" style="margin-top:6px"></small></div>
+ <div class="side">
+  <div><small>Kuniga oʻrtacha</small><b id="hDay">—</b></div>
+  <div><small>Yetadi</small><b id="hDays">—</b></div>
+  <div><small>Narxi</small><b id="hPrice">—</b></div>
+ </div>
+</section>
+
+<section class="card" style="margin-bottom:14px">
+ <div class="ch"><h2>1 oylik zahira</h2><span class="meta" id="zMeta"></span></div>
+ <div class="tiles" id="zTiles"></div>
+</section>
+
+<section class="card" style="margin-bottom:14px">
+ <div class="ch"><h2>Yetkazib beruvchilar</h2></div>
+ <div class="sups" id="sups"></div>
+</section>
+
+<section class="card" style="margin-bottom:14px">
+ <div class="ch"><h2>Kelish tarixi va narxlar</h2><span class="meta" id="kMeta"></span></div>
+ <div class="tiles" id="kTiles" style="margin-bottom:12px"></div>
+ <div class="scroll" style="max-height:520px"><table>
+  <thead><tr><th class="l">Sana</th><th>kg</th><th>Narx</th><th>Summa</th><th class="l dsk">Kimdan</th></tr></thead>
+  <tbody id="kRows"></tbody><tfoot id="kFoot"></tfoot>
+ </table></div>
+</section>
+
+<section class="card">
+ <div class="ch"><h2>Kunlik chiqim</h2><span class="meta">oxirgi 30 kun</span></div>
+ <div class="scroll" style="max-height:560px"><table>
+  <thead><tr><th class="l">Sana</th><th>Tovuq</th><th>Joʻja</th><th>Jami, kg</th><th class="dsk"></th></tr></thead>
+  <tbody id="oRows"></tbody><tfoot id="oFoot"></tfoot>
+ </table></div>
+</section>
+</main>
+
+<script src="/common.js"></script>
+<script>
+const today=iso(new Date());
+const id=decodeURIComponent(location.pathname.split('/').filter(Boolean).pop()||'');
+const kg=v=>fmt(v)+'<small>kg</small>';
+
+function render(ST,CT){
+ const cfg=ST.cfg,it=cfg.items.find(i=>i.id===id);
+ if(!it){$('err').textContent='Bunday mahsulot topilmadi';$('err').hidden=false;return}
+ document.title=it.name+' — ombor';
+ $('bName').innerHTML=esc(it.name)+'<small>Yem ombori</small>';
+ const S=stockNow(ST,today),i=S.items.find(x=>x.id===id)||{left:0,perDay:0};
+ const outs=ST.outs||[],recs=(ST.recs||[]).filter(r=>r.item===id).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+ // Oʻrtacha kunlik chiqim: oxirgi 30 kunda chiqim kiritilgan kunlar boʻyicha (7 kunlik ham koʻrsatiladi)
+ const d30=addDays(today,-30),O30=outs.filter(o=>o.date>d30&&o.date<=today),n30=new Set(O30.map(o=>o.date)).size;
+ const per30=n30?O30.reduce((a,o)=>a+(o.items[id]||0),0)/n30:0,per=i.perDay||per30||i.est||0;
+ $('hLeft').innerHTML=fmt(i.left)+'<small style="font-size:18px;margin-left:6px">kg</small>';
+ $('hVal').textContent='qiymati ≈ '+money(Math.max(0,i.left)*it.price);
+ $('hDay').innerHTML=per?fq(Math.round(per*10)/10)+'<small>kg</small>':'—';
+ $('hDays').innerHTML=per?Math.max(0,Math.floor(i.left/per))+'<small>kun</small>':'—';
+ $('hPrice').innerHTML=it.price?fmt(it.price)+'<small>soʻm/kg</small>':'—';
+
+ // 1 oylik zahira: 30 kunlik ehtiyoj − ombordagi qoldiq = sotib olish kerak
+ const need=per*30,buy=Math.max(0,need-Math.max(0,i.left));
+ $('zMeta').textContent=per?(i.perDay?'oxirgi 7 kun':'oxirgi 30 kun')+' oʻrtachasi boʻyicha':'';
+ $('zTiles').innerHTML=per?`<div class="tile"><span>30 kunga kerak</span><b>${kg(need)}</b></div><div class="tile"><span>Omborda bor</span><b>${kg(Math.max(0,i.left))}</b></div><div class="tile ${buy?'bad':'hl'}"><span>Olish kerak</span><b>${buy?kg(buy):'kerak emas'}</b></div><div class="tile"><span>Taxminiy summasi</span><b>${buy?short(buy*it.price)+'<small>soʻm</small>':'—'}</b></div>`
+  :'<p class="note" style="margin:0">Bu mahsulot hali chiqim qilinmagan — oʻrtacha sarf yoʻq.</p>';
+
+ // Yetkazib beruvchilar: kelgan yemda tanlanganlar va hamkorlar roʻyxatida shu mahsulotni yetkazadiganlar
+ const C=(CT&&CT.contacts)||[],sid=new Set([...recs.map(r=>r.supplier).filter(Boolean),...C.filter(c=>(c.items||[]).includes(id)).map(c=>c.id)]);
+ $('sups').innerHTML=[...sid].map(s=>{const c=C.find(x=>x.id===s);if(!c)return'';const R=recs.filter(r=>r.supplier===s),k=R.reduce((a,r)=>a+r.kg,0);
+  return `<a href="/hamkorlar/${encodeURIComponent(s)}"><b>${esc(c.name)}</b> ›<small>${R.length?R.length+' marta · '+fmt(k)+' kg · oxirgi '+dayLabel(R[0].date):'hali kelgani yozilmagan'}</small></a>`}).join('')||'<p class="note" style="margin:0">Yetkazuvchi belgilanmagan</p>';
+
+ // Kelish tarixi va narxlar
+ const pr=recs.map(r=>inPrice(r,cfg)),tk=recs.reduce((a,r)=>a+r.kg,0),ts=recs.reduce((a,r)=>a+inSum(r,cfg),0);
+ $('kMeta').textContent=recs.length?recs.length+' marta keldi':'';
+ $('kTiles').innerHTML=recs.length?`<div class="tile"><span>Jami kelgan</span><b>${kg(tk)}</b></div><div class="tile"><span>Oʻrtacha narx</span><b>${fmt(ts/tk)}<small>soʻm</small></b></div><div class="tile"><span>Oxirgi narx</span><b>${fmt(pr[0])}<small>soʻm</small></b></div><div class="tile"><span>Eng arzon / qimmat</span><b>${fmt(Math.min(...pr))} / ${fmt(Math.max(...pr))}</b></div>`:'';
+ $('kRows').innerHTML=recs.length?recs.map(r=>{const c=C.find(x=>x.id===r.supplier);return `<tr><td class="l">${dayLabel(r.date)}${c||r.note?`<span class="sub">${esc([c&&c.name,r.note].filter(Boolean).join(' · '))}</span>`:''}</td><td>${fq(r.kg)}</td><td>${r.price!=null?fmt(r.price):'<span class="meta">~'+fmt(inPrice(r,cfg))+'</span>'}</td><td>${fmt(inSum(r,cfg))}</td><td class="l dsk">${c?`<a href="/hamkorlar/${encodeURIComponent(c.id)}">${esc(c.name)}</a>`:'<span class="meta">—</span>'}</td></tr>`}).join('')
+  :'<tr><td colspan="5" class="empty">Omborga hali kelmagan</td></tr>';
+ $('kFoot').innerHTML=recs.length?`<tr><td class="l">Jami</td><td>${fmt(tk)}</td><td></td><td>${fmt(ts)}</td><td class="dsk"></td></tr>`:'';
+
+ // Kunlik chiqim (oxirgi 30 kun)
+ const days=[];for(let d=today;d>d30;d=addDays(d,-1))days.push(d);
+ const g=(d,grp)=>{const o=outs.find(o=>o.date===d&&o.grp===grp);return o&&o.items[id]||0};
+ const V=days.map(d=>({d,t:g(d,'tovuq'),j:g(d,'joja'),has:outs.some(o=>o.date===d)})),mx=Math.max(1,...V.map(v=>v.t+v.j));
+ $('oRows').innerHTML=V.map(v=>`<tr><td class="l">${v.d===today?'Bugun':dayLabel(v.d)}</td>${v.has?`<td>${v.t?fq(v.t):'—'}</td><td>${v.j?fq(v.j):'—'}</td><td><b>${fq(v.t+v.j)}</b></td><td class="bar dsk"><i style="width:${(v.t+v.j)/mx*100}%" class="${!v.t&&v.j?'j':''}"></i></td>`:'<td colspan="4" class="meta" style="text-align:center">kiritilmagan</td>'}</tr>`).join('');
+ const T=V.reduce((a,v)=>a+v.t,0),J=V.reduce((a,v)=>a+v.j,0);
+ $('oFoot').innerHTML=`<tr><td class="l">Jami</td><td>${fq(T)}</td><td>${fq(J)}</td><td>${fq(T+J)}</td><td class="dsk"></td></tr>`;
+ $('err').hidden=true;
+}
+async function load(){
+ try{const [st,ct]=await Promise.all([getStock(),getContacts().catch(()=>null)]);st.outs=st.outs||[];st.counts=st.counts||[];render(st,ct)}
+ catch(e){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+e.message;$('err').hidden=false}
+}
+onFresh(load);load();
+</script>
+</body>
+</html>

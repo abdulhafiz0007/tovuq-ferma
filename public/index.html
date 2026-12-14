@@ -92,11 +92,6 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .lsale .ls span{background:var(--soft);border-radius:8px;padding:6px 10px;font-size:14px}
 .lsale .ls b{font-variant-numeric:tabular-nums;margin-left:4px}
 .lsale .ls .t{background:var(--gbg)}
-/* Qarzlar */
-.qh{font-size:13px;font-weight:600;color:var(--mut);margin:4px 0 4px;text-transform:uppercase;letter-spacing:.03em}
-.qr{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px;color:inherit;text-decoration:none}
-.qr:hover{background:var(--soft)}
-.qr b{font-variant-numeric:tabular-nums;white-space:nowrap}
 /* Yem ombori qisqacha */
 .omh{font-size:14px;font-weight:700;margin:0}
 #omTiles{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -256,11 +251,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 
 <section class="card" id="qCard" style="margin-bottom:14px" hidden>
  <div class="ch"><h2>Qarzlar</h2><a class="btn ghost" href="/hamkorlar" style="min-height:36px;padding:6px 12px">Batafsil →</a></div>
- <div class="tiles" id="qTiles" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
- <div class="grid g2" style="margin:0">
-  <div><h3 class="qh">Yem yetkazuvchilarga</h3><div id="qSup"></div></div>
-  <div><h3 class="qh">Tuxum xaridorlari</h3><div id="qBuy"></div></div>
- </div>
+ <div class="tiles" id="qTiles" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0"></div>
 </section>
 
 <section class="card" id="trendCard" style="margin-bottom:14px">
@@ -450,12 +441,13 @@ function layShow(i){
  // Yigʻim sahifasida kiritilgan: shu kuni kimga necha klitka ketdi
  const sl=SALES.find(x=>x.date===d.date),it=sl?Object.entries(sl.items).sort((a,b)=>b[1]-a[1]):[],rt=(sl&&sl.retail)||[];
  const trays=d.trays!=null?d.trays:Math.floor(d.eggs/30),sold=it.reduce((a,[,v])=>a+v,0);
- const rb=rt.filter(r=>r.kind==='tuxum').reduce((a,r)=>a+r.q,0),left=trays-sold-rb-(d.broken||0);
+ // Qoldi boʻlmaydi: chiqqan − optom − siniq = maydalab; kimga yozilmagani alohida koʻrsatiladi
+ const br=d.broken||0,may=trays-sold-br,q=k=>rt.filter(r=>r.kind===k).reduce((a,r)=>a+r.q,0),nb=may-q('tuxum'),ns=br-q('siniq');
  const cn=id=>((CT&&CT.contacts.find(c=>c.id===id))||{}).name||id;
  const PN={oylik:'oyligidan',qarz:'qarzga'};
  $('lsale').hidden=!it.length&&!rt.length;
- $('lsale').innerHTML=it.length||rt.length?`<h3>Kimga ketdi</h3><div class="ls">${it.map(([k,v])=>`<span>${esc(cn(k))}<b>${fmt(v)}</b></span>`).join('')}<span class="t">Optom<b>${fmt(sold)}</b></span><span>Maydalab<b>${fmt(rb)}</b></span><span>Siniq<b>${fmt(d.broken||0)}</b></span><span>Qoldi<b class="${left<0?'neg':''}">${fmt(left)}</b></span></div>`+
-  (rt.length?`<h3 style="margin-top:12px">Maydalab sotilgan</h3><div class="ls">${rt.map(r=>`<span>${esc(r.who)}${r.kind==='siniq'?' · siniq':''}${PN[r.pay]?' · '+PN[r.pay]:''}<b>${fmt(r.q)}</b></span>`).join('')}</div>`:''):'';
+ $('lsale').innerHTML=it.length||rt.length?`<h3>Kimga ketdi</h3><div class="ls">${it.map(([k,v])=>`<span>${esc(cn(k))}<b>${fmt(v)}</b></span>`).join('')}<span class="t">Optom<b>${fmt(sold)}</b></span><span>Maydalab<b class="${may<0?'neg':''}">${fmt(may)}</b></span><span>Siniq<b>${fmt(br)}</b></span></div>`+
+  `<h3 style="margin-top:12px">Maydalab sotilgan</h3><div class="ls">${rt.map(r=>`<span>${esc(r.who)}${r.kind==='siniq'?' · siniq':''}${PN[r.pay]?' · '+PN[r.pay]:''}<b>${fmt(r.q)}</b></span>`).join('')}${nb>0?`<span class="meta">kimga yozilmagan<b>${fmt(nb)}</b></span>`:''}${ns>0?`<span class="meta">siniq, kimga yozilmagan<b>${fmt(ns)}</b></span>`:''}</div>`:'';
 }
 $('lday').onchange=()=>layShow(+$('lday').value);
 $('lprev').onclick=()=>li>0&&layShow(li-1);
@@ -548,9 +540,8 @@ function qarzInit(){
  const all=CT.contacts.map(c=>({c,l:ledger(c,E,ST.recs,CT.pays,ST.cfg)}));
  const part=k=>all.filter(x=>x.c.kind===k).sort((a,b)=>b.l.debt-a.l.debt),S=part('supplier'),B=part('buyer');
  const sum=A=>A.reduce((a,x)=>a+x.l.debt,0),owe=sum(S),due=sum(B);
- $('qTiles').innerHTML=tile('Bizning qarzimiz — yetkazuvchilarga',short(owe)+'<small>soʻm</small>',owe>0?'bad':'')+tile('Xaridorlar bizga qarz',short(due)+'<small>soʻm</small>',due>0?'':'hl');
- const list=A=>A.length?A.map(({c,l})=>`<a class="qr" href="/hamkorlar?id=${c.id}"><span>${esc(c.name)}</span><b class="${l.debt>0?'neg':''}">${l.debt?fmt(l.debt):'—'}</b></a>`).join(''):'<div class="empty" style="padding:12px">Qoʻshilmagan</div>';
- $('qSup').innerHTML=list(S);$('qBuy').innerHTML=list(B);
+ const qt=(k,l,v,cls)=>`<a class="tile ${cls}" href="/hamkorlar?k=${k}"><span>${l} <span class="go">→</span></span><b>${v}</b></a>`;
+ $('qTiles').innerHTML=qt('supplier','Bizning qarzimiz — yetkazuvchilarga',short(owe)+'<small>soʻm</small>',owe>0?'bad':'')+qt('buyer','Xaridorlar bizga qarz',short(due)+'<small>soʻm</small>',due>0?'':'hl');
  $('qCard').hidden=false;
 }
 function trendInit(){

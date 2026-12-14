@@ -203,7 +203,7 @@ app.post('/api/wlogin', (req, res) => {
   res.status(401).json({ error: 'Parol notoʻgʻri' });
 });
 app.post('/api/wlogout', (req, res) => { setCookie(req, res, '', 0, 'fw'); res.json({ ok: true }); });
-app.get('/api/wme', (req, res) => res.json({ ok: okWorker(getCookie(req, 'fw')) || okToken(getCookie(req, 'fa')) }));
+app.get('/api/wme', (req, res) => { const admin = okToken(getCookie(req, 'fa')); res.json({ ok: okWorker(getCookie(req, 'fw')) || admin, admin }); });
 // Yem chiqaruvchilar: faqat parol, sessiya 60 kun
 app.post('/api/ylogin', (req, res) => {
   if (blocked(req.ip)) return res.status(429).json({ error: 'Koʻp urinish. 10 daqiqadan keyin qayta urinib koʻring.' });
@@ -334,6 +334,7 @@ app.put('/api/lay/:date', auth, async (req, res) => {
     const d = await getLay();
     const latest = d.recs.every(x => x.date <= date);
     await putLay(r, latest ? hens : null);
+    await syncIfSale(date);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
@@ -342,8 +343,8 @@ app.put('/api/lay/:date', auth, async (req, res) => {
 const tashkentToday = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
 const shiftDate = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 app.put('/api/wlay/:date', authW, async (req, res) => {
-  const date = req.params.date, b = req.body || {}, t = tashkentToday();
-  if (!validDate(date) || date > shiftDate(t, 1) || date < shiftDate(t, -7)) return res.status(400).json({ error: 'Faqat oxirgi 7 kunni kiritish mumkin' });
+  const date = req.params.date, b = req.body || {}, t = tashkentToday(), adm = okToken(getCookie(req, 'fa'));
+  if (!validDate(date) || date > shiftDate(t, 1) || (!adm && date < shiftDate(t, -7))) return res.status(400).json({ error: 'Faqat oxirgi 7 kunni kiritish mumkin' });
   const sex = b.sex;
   if (!Number.isInteger(sex) || sex < 0 || sex >= SEX_N) return res.status(400).json({ error: 'Sex notoʻgʻri' });
   const n = (v, max, req) => v == null || v === '' ? (req ? undefined : null) : Number.isInteger(v) && v >= 0 && v <= max ? v : undefined;
@@ -362,6 +363,7 @@ app.put('/api/wlay/:date', authW, async (req, res) => {
     for (const k of ['dead', 'broken', 'trays']) { const a = arr(k); a[sex] = v[k]; if (a.some(x => x != null)) r[k] = a; }
     const latest = d.recs.every(x => x.date <= date);
     await putLay(r, latest ? hens : null);
+    await syncIfSale(date);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
@@ -411,9 +413,28 @@ async function eggPriceAt(date, prices) {
 // izohida kimga ketgani; naqd boʻlsa kassaga tushadi. Narx: qatorda yozilgani, boʻlmasa butun — shu kungi narx, siniq — SINIQ_PRICE.
 const SINIQ_PRICE = Number(process.env.SINIQ_PRICE) || 20000;
 const PAY_NOTE = { oylik: 'oyligidan ushlanadi', qarz: 'qarzga' };
+// Shu kungi chiqqan klitka va siniq (barcha sexlar)
+function layTotals(r) {
+  let trays = 0, broken = 0;
+  if (r) r.eggs.forEach((e, i) => {
+    if (e == null) return;
+    trays += r.trays && r.trays[i] != null ? r.trays[i] : Math.floor(e / 30);
+    broken += (r.broken && r.broken[i]) || 0;
+  });
+  return { trays, broken };
+}
+// «Qoldi» boʻlmaydi: chiqqan − siniq − optom = maydalab sotilgan. Qatorlarda kimga ketgani yozilmagan qismi
+// ham kirimga tushadi («kimga yozilmagan»); siniq ham shunday (hammasi sotiladi).
 async function syncSales(date, all) {
   all = all || await getSalesAll();
-  const rec = all.sales.find(x => x.date === date), items = rec ? rec.items : {}, retail = (rec && rec.retail) || [];
+  const rec = all.sales.find(x => x.date === date), items = rec ? rec.items : {}, retail = ((rec && rec.retail) || []).slice();
+  if (rec) {
+    const { trays, broken } = layTotals((await getLay()).recs.find(r => r.date === date));
+    const opt = Object.values(items).reduce((a, v) => a + v, 0), sq = k => retail.filter(r => r.kind === k).reduce((a, r) => a + r.q, 0);
+    const restB = trays - broken - opt - sq('tuxum'), restS = broken - sq('siniq');
+    if (trays && restB > 0) retail.push({ who: 'kimga yozilmagan', q: restB, kind: 'tuxum', pay: 'naqd' });
+    if (restS > 0) retail.push({ who: 'kimga yozilmagan', q: restS, kind: 'siniq', pay: 'naqd' });
+  }
   const day = (await getEntries([date.slice(0, 7)])).filter(e => e.date === date), auto = day.filter(e => e.auto === 'sale');
   const needDaily = Object.keys(items).length || retail.some(r => r.kind === 'tuxum' && !r.price);
   const price = needDaily ? await eggPriceAt(date, all.prices) : null;
@@ -455,9 +476,68 @@ function cleanRetail(list) {
   }
   return out;
 }
+// 2026-12-14: qogʻoz daftardan (rasmlar) 1–13 dekabr sotuvlari — kim optom oldi, maydalab kimga ketdi.
+// Optom xaridor hafta kuni boʻyicha (CT_WD). «Д.В» yozuvlari foydalanuvchi aytgani boʻyicha hisobga olinmaydi.
+// Shu kunlardagi qoʻlda kiritilgan umumiy «Tuxum sotuvi» / «Siniq tuxum sotuvi» yozuvlari oʻrniga avtomatik yozuvlar turadi.
+// 8-dekabr yigʻimi 1 100 klitka (foydalanuvchi aniqlashtirdi). Faqat BIR MARTA bajariladi (ferma:sales:dec26).
+const DB_ = (who, q) => ({ who, q, kind: 'tuxum', pay: 'naqd' }), DS_ = (who, q) => ({ who, q, kind: 'siniq', pay: 'naqd' });
+const DEC_SALES = {
+  '2026-12-01': ['muxammadjon', 1040, [DB_('Hakim aka', 2), DB_('Kalentershi X.', 100), DB_('Qizlar', 20), DB_('Qizlar (gibrit)', 4), DS_('Qizlar', 1), DS_('Sotildi', 1)]],
+  '2026-12-02': ['otabek', 1257, [DB_('Hakim aka', 2), DB_('Qizlar', 10), DB_('Abdulhafiz', 2)]],
+  '2026-12-03': ['jahongir', 1117, [DB_('Qizlar', 10), DB_('Otchi Iskandar', 2), DB_('Doʻkon', 50)]],
+  '2026-12-04': ['muxammadjon', 1122, [DS_('Otchilar', 2)]],
+  '2026-12-05': ['ixtiyor', 1001, [DB_('Abdulhafiz', 4), DB_('Sotildi (donalab)', 100)]],
+  '2026-12-06': ['jahongir', 1138, [DB_('Hakim aka', 1), DB_('Bahodir polvon', 2)]],
+  '2026-12-07': ['muxammadjon', 1057, [DB_('Hakim aka', 2), DB_('Qizlar', 20), DS_('Ilhomjon', 1), DS_('Elektrik Adham aka', 1), DS_('Otga', 2)]],
+  '2026-12-08': ['muxammadjon', 1073, [DB_('Qorovul X.', 10), DB_('Hakim aka', 2), DB_('Ilhomjon', 1)]],
+  '2026-12-09': ['otabek', 1028, [DB_('Qorovul X.', 10), DB_('Mehatxoʻja', 10), DB_('Qizlar', 5)]],
+  '2026-12-10': ['jahongir', 1045, [DB_('Hakim aka', 2), DB_('Obidga ot', 2), DB_('Xiyarjon', 2), DB_('Qizlar', 6)]],
+  '2026-12-11': ['muxammadjon', 954, [DB_('Otchi polvonlar', 2), DB_('Akmalxon doktor', 2), DB_('Mirzabdulla', 20), DB_('Hakim aka', 2), DS_('Otxona', 3), DB_('Qizlar', 2)]],
+  '2026-12-12': ['ixtiyor', 1036, [DB_('Qizlar', 4), DS_('Qizlar', 1), DB_('Hakim aka', 2), DS_('Islom aka', 1), DB_('Sotildi', 10), DS_('Otxona', 1)]],
+  '2026-12-13': ['jahongir', 1009, [DS_('Qizlar', 4), DB_('Qizlar', 3), DB_('Hakim aka', 1), DB_('Ilhomjon aka', 1), DB_('Sotildi', 5), DB_('Mirzabdulla', 1)]]
+};
+let decSeeded = false;
+async function seedDecSales() {
+  if (decSeeded) return;
+  // Bayroq oxirida qoʻyiladi (yarim yoʻlda uzilsa, keyingi soʻrov davom ettiradi — qadamlar takrorlansa ham natija bir xil)
+  if (R_URL && R_TOKEN) {
+    if (await redis(['GET', 'ferma:sales:dec26'])) { decSeeded = true; return; }
+    if ((await redis(['SET', 'ferma:sales:dec26:lock', '1', 'NX', 'EX', '120'])) !== 'OK') return;
+  } else if (readS2().dec26) { decSeeded = true; return; }
+  try {
+    let all = await getSalesAll();
+    // Kunlik narx 1-dekabrdan: 36 000 (noyabr–dekabr qoʻlda kiritilgan sotuvlar narxi)
+    if (!all.prices.some(p => p.date <= '2026-12-01')) await putH('eggprice', '2026-12-01', { date: '2026-12-01', price: 36000, ts: Date.now() });
+    // 8-dekabr: 1 100 klitka
+    const L = await getLay(), r8 = L.recs.find(r => r.date === '2026-12-08');
+    if (r8) {
+      const i = r8.eggs.findIndex(e => e != null);
+      if (i >= 0) { const tr = r8.trays ? r8.trays.slice() : Array(SEX_N).fill(null); tr[i] = 1100; r8.eggs[i] = 33000; r8.trays = tr; await putLay(r8, null); }
+    }
+    all = await getSalesAll();
+    for (const [date, [buyer, q, retail]] of Object.entries(DEC_SALES)) {
+      const ex = all.sales.find(x => x.date === date);
+      const items = ex && Object.keys(ex.items || {}).length ? ex.items : { [buyer]: q };
+      await putH('sales', date, { date, items, retail: ex && ex.retail && ex.retail.length ? ex.retail : retail, by: 'daftar', ts: Date.now() });
+    }
+    all = await getSalesAll();
+    const dates = new Set(all.sales.map(x => x.date));
+    for (const e of await getEntries(['2026-12']))
+      if (!e.auto && (e.cat === 'tuxum' || e.cat === 'siniq') && e.date >= '2026-12-01' && dates.has(e.date)) await delEntry(e.id);
+    for (const s of all.sales) if (s.date >= '2026-12-01') await syncSales(s.date, all);
+    if (R_URL && R_TOKEN) await redis(['SET', 'ferma:sales:dec26', '1']); else { const d = readS2(); d.dec26 = 1; writeS2(d); }
+    decSeeded = true;
+  } catch (e) { console.error('seedDecSales', e.message); }
+}
+// Yigʻim (chiqqan klitka / siniq) oʻzgarsa, shu kunning sotuvi qayta hisoblanadi
+async function syncIfSale(date) {
+  try { const all = await getSalesAll(); if (all.sales.some(x => x.date === date)) await syncSales(date, all); }
+  catch (e) { console.error('syncIfSale', date, e.message); }
+}
 app.get('/api/sales', async (req, res) => {
   const { from, to } = req.query;
   try {
+    await seedDecSales();
     const a = await getSalesAll();
     res.json({ sales: a.sales.filter(x => (!validDate(from) || x.date >= from) && (!validDate(to) || x.date <= to)).sort((x, y) => x.date.localeCompare(y.date)),
       prices: a.prices.sort((x, y) => x.date.localeCompare(y.date)), siniq: SINIQ_PRICE });
@@ -1176,6 +1256,8 @@ app.get('/ombor', (req, res) => res.sendFile(path.join(__dirname, 'public', 'omb
 app.get('/ombor/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ombor-admin.html')));
 app.get('/yem', (req, res) => res.sendFile(path.join(__dirname, 'public', 'yem.html')));
 app.get('/hamkorlar', (req, res) => res.sendFile(path.join(__dirname, 'public', 'hamkorlar.html')));
+app.get('/hamkorlar/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'hamkor.html')));
+app.get('/ombor/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'ombor-item.html')));
 app.get('/kassa', (req, res) => res.sendFile(path.join(__dirname, 'public', 'kassa.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 

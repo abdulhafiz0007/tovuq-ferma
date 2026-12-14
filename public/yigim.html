@@ -41,7 +41,9 @@ main{max-width:520px}
 .add{width:100%;justify-content:center;margin-top:8px;min-height:44px}
 .rsum{font-size:14px;margin:10px 0 0;color:var(--mut)}
 .rsum b{color:var(--ink)}
-.bal{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
+.bal{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.bal div{padding:9px 4px}
+.bal b{font-size:18px}
 .save{width:100%;justify-content:center;min-height:52px;font-size:17px;margin-top:14px}
 .msg{min-height:20px;text-align:center;margin-top:10px}
 .big-login input{font-size:18px;min-height:50px}
@@ -86,7 +88,7 @@ main{max-width:520px}
   <div id="buyers"></div>
 
   <p class="sec">Maydalab sotilgan</p>
-  <p class="note" style="margin:2px 0 0">Kimga necha klitka ketdi: butun yoki siniq, pulini qanday berdi. Narx boʻsh qolsa — kunlik narx (siniq — <span id="snp">20 000</span>).</p>
+  <p class="note" style="margin:2px 0 0">Optomdan ortgani va siniq — maydalab sotiladi. Kimga necha klitka ketganini yozing: butun yoki siniq, pulini qanday berdi. Narx boʻsh qolsa — kunlik narx (siniq — <span id="snp">20 000</span>).</p>
   <div id="retail"></div>
   <datalist id="whoList"></datalist>
   <button type="button" class="ghost add" id="addR">＋ Maydalab sotuv qoʻshish</button>
@@ -95,9 +97,8 @@ main{max-width:520px}
   <div class="bal">
    <div><small>Chiqdi</small><b id="bOut">0</b></div>
    <div><small>Optom</small><b id="bSold">0</b></div>
-   <div><small>Maydalab</small><b id="bRet">0</b></div>
    <div><small>Siniq</small><b id="bBr">0</b></div>
-   <div id="bLeftBox"><small>Qoldi</small><b id="bLeft">0</b></div>
+   <div id="bLeftBox"><small>Maydalab</small><b id="bLeft">0</b></div>
   </div>
 
   <button class="save" id="save">Saqlash</button>
@@ -163,18 +164,21 @@ const priceAt=d=>{let p=null;for(const x of PRICES)if(x.date<=d)p=x.price;return
 function retailRows(){
  return [...$('retail').querySelectorAll('.rt')].map(el=>({who:el.querySelector('.who').value.trim(),q:val(el.querySelector('.q')),kind:el.querySelector('.kind').value,pay:el.querySelector('.pay').value,price:val(el.querySelector('.pr'))})).filter(r=>r.q);
 }
-// Chiqqan klitka = optom + maydalab butun + siniq + qolgan
+// «Qoldi» boʻlmaydi: chiqqan − optom − siniq = maydalab sotilgan (kimga yozilmagani ham kirimga tushadi)
 function balance(){
  const out=dayTrays(),sold=buyIn().reduce((a,el)=>a+(val(el)||0),0),R=retailRows();
- const ret=R.filter(r=>r.kind==='tuxum').reduce((a,r)=>a+r.q,0),br=dayBroken(),left=out-sold-ret-br;
- $('bOut').textContent=fmt(out);$('bSold').textContent=fmt(sold);$('bRet').textContent=fmt(ret);$('bBr').textContent=fmt(br);$('bLeft').textContent=fmt(left);
+ const ret=R.filter(r=>r.kind==='tuxum').reduce((a,r)=>a+r.q,0),br=dayBroken(),left=out-sold-br;
+ $('bOut').textContent=fmt(out);$('bSold').textContent=fmt(sold);$('bBr').textContent=fmt(br);$('bLeft').textContent=fmt(left);
  $('bLeftBox').classList.toggle('bad',left<0);
  // Maydalab jami summa va siniq qoldigʻi
  const dp=priceAt(F.date.value);let sum=0,cash=0,ok=true;
  for(const r of R){const p=r.price||(r.kind==='siniq'?SNP:dp);if(!p){ok=false;continue}sum+=r.q*p;if(r.pay==='naqd')cash+=r.q*p}
- const sq=R.filter(r=>r.kind==='siniq').reduce((a,r)=>a+r.q,0);
- $('rsum').hidden=!R.length;
- $('rsum').innerHTML=R.length?`Maydalab jami: <b>${fmt(ret+sq)} klitka</b>${ok||sum?` · <b>${money(sum)}</b>${cash!==sum?`, shundan naqd <b>${money(cash)}</b>`:''}`:''}${!ok?' · <span class="neg">kunlik narx hali qoʻyilmagan</span>':''}${br||sq?`<br>Siniq: ${fmt(br)} klitka, shundan sotildi <b>${fmt(sq)}</b>`:''}`:'';
+ const sq=R.filter(r=>r.kind==='siniq').reduce((a,r)=>a+r.q,0),nb=left-ret,ns=br-sq;
+ const L=[];
+ if(left>0||ret)L.push(`Maydalab butun: <b>${fmt(Math.max(left,0))} klitka</b> — kimga yozilgani ${fmt(ret)}${nb>0?`, <span class="neg">yozilmagan ${fmt(nb)}</span>`:nb<0?`, <span class="neg">${fmt(-nb)} ta ortiqcha yozilgan</span>`:''}`);
+ if(br||sq)L.push(`Siniq: <b>${fmt(br)} klitka</b> — kimga yozilgani ${fmt(sq)}${ns>0?`, yozilmagan ${fmt(ns)}`:ns<0?`, <span class="neg">${fmt(-ns)} ta ortiqcha yozilgan</span>`:''}`);
+ if(R.length)L.push(`Yozilganlar summasi: <b>${money(sum)}</b>${cash!==sum?`, shundan naqd <b>${money(cash)}</b>`:''}${!ok?' · <span class="neg">kunlik narx hali qoʻyilmagan</span>':''}`);
+ $('rsum').hidden=!L.length;$('rsum').innerHTML=L.join('<br>');
 }
 function addRow(r){
  r=r||{};const el=document.createElement('div');el.className='rt';
@@ -227,7 +231,8 @@ function hist(){
 }
 async function load(){
  try{
-  const [l,s,c]=await Promise.all([getLay(addDays(today,-40),today),fetch(`/api/sales?from=${addDays(today,-40)}&to=${today}`,{cache:'no-store'}).then(r=>r.json()),fetch('/api/contacts',{cache:'no-store'}).then(r=>r.json())]);
+  const f0=ADM&&F.date.value<addDays(today,-40)?F.date.value:addDays(today,-40);
+  const [l,s,c]=await Promise.all([getLay(f0,today),fetch(`/api/sales?from=${f0}&to=${today}`,{cache:'no-store'}).then(r=>r.json()),fetch('/api/contacts',{cache:'no-store'}).then(r=>r.json())]);
   LAY=l;SALES=s.sales||[];PRICES=s.prices||[];SNP=s.siniq||SNP;$('snp').textContent=fmt(SNP);BUY=(c.contacts||[]).filter(x=>x.kind==='buyer').sort((a,b)=>(b.days||0)-(a.days||0)||a.name.localeCompare(b.name));
  }catch(e){$('msg').textContent=e.message;return}
  // Sex tanlash faqat tovuqli sex bittadan koʻp boʻlsa koʻrinadi
@@ -240,7 +245,7 @@ async function load(){
  $('whoList').innerHTML=[...new Set(SALES.flatMap(x=>(x.retail||[]).map(r=>r.who)))].map(w=>`<option value="${esc(w)}">`).join('');
  fill();hist();
 }
-F.date.onchange=fill;F.sex.onchange=()=>{fill();hist()};
+F.date.onchange=()=>F.date.value&&F.date.value<addDays(today,-40)?load():fill();F.sex.onchange=()=>{fill();hist()};
 
 async function send(url,body){
  const r=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -270,12 +275,14 @@ $('form').onsubmit=async ev=>{
  finally{$('save').disabled=false}
 };
 
+let ADM=false;
 function show(){
  $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
- F.date.value=today;F.date.max=today;F.date.min=addDays(today,-7);load();
+ // Admin istalgan kunni tuzata oladi, ishchi — oxirgi 7 kun
+ F.date.value=today;F.date.max=today;F.date.min=ADM?'2026-11-01':addDays(today,-7);load();
 }
 async function init(){
- let a=false;try{a=(await (await fetch('/api/wme',{cache:'no-store'})).json()).ok}catch(e){}
+ let a=false;try{const j=await (await fetch('/api/wme',{cache:'no-store'})).json();a=j.ok;ADM=!!j.admin}catch(e){}
  if(a)show();else{$('login').hidden=false;$('p').focus()}
 }
 $('lform').onsubmit=async ev=>{

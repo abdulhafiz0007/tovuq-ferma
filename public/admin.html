@@ -231,8 +231,8 @@ const F={date:$('fdate'),cat:$('fcat'),qty:$('fqty'),price:$('fprice'),amt:$('fa
 function setType(t,cat){
  type=t;
  document.querySelectorAll('.typeseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
- // Tuxum sotuvi yigʻim sahifasidan avtomatik tushadi — yangi yozuvda tanlanmaydi (eski qoʻlda kiritilganini tahrirlash mumkin)
- F.cat.innerHTML=CATS[t].filter(([k])=>!(k==='tuxum'&&cat!=='tuxum')).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+ // Tuxum va siniq tuxum sotuvi yigʻim sahifasidan avtomatik tushadi — yangi yozuvda tanlanmaydi (eski qoʻlda kiritilganini tahrirlash mumkin)
+ F.cat.innerHTML=CATS[t].filter(([k])=>!((k==='tuxum'||k==='siniq')&&cat!==k)).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
  if(cat)F.cat.value=cat;
  $('buyerbox').hidden=t!=='in';
  $('fcashL').textContent=t==='in'?'Pul kassaga tushdimi':'Kassadan toʻlandimi';
