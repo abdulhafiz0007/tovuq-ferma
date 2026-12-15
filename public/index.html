@@ -79,6 +79,23 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .trend .pt{fill:var(--g);stroke:var(--card);stroke-width:2}
 .trend .br{fill:var(--cout)}
 .trend .tip{min-width:150px}
+.trend .ln.thin{stroke-width:1.5;opacity:.45}
+.trend .av{fill:none;stroke:var(--g);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.trend .av.d{stroke:var(--r)}
+.trend .br.lt{opacity:.55}
+.trend .lg{display:flex;gap:14px;font-size:12px;color:var(--mut);margin:4px 0 0}
+.trend .lg i{display:inline-block;width:16px;height:0;border-top:2px solid var(--g);vertical-align:middle;margin-right:5px;opacity:.5}
+.trend .lg i.b{border-top-width:3px;opacity:1}
+.trend .lg i.r{border-color:var(--r)}
+.trend .lg i.c{border:0;width:8px;height:10px;background:var(--cout);opacity:.55;border-radius:2px}
+.tsum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.tsum>div{background:var(--soft);border-radius:12px;padding:12px 14px;min-width:0}
+.tsum small{display:block;font-size:12px;color:var(--mut)}
+.tsum b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
+.tsum b em{font-style:normal;font-size:13px;font-weight:500;color:var(--mut);margin-left:4px}
+.tsum span{display:inline-block;margin-top:4px;font-size:13px;font-weight:600;padding:2px 8px;border-radius:20px;background:var(--card);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tsum span.up{color:var(--g)}.tsum span.dn{color:var(--r)}
+@media (max-width:600px){.tsum b{font-size:19px}.tsum span{font-size:12px;padding:2px 6px}.tsum>div{padding:10px 12px}}
 
 /* Oylik hisobot */
 #repCard{scroll-margin-top:70px}
@@ -235,6 +252,7 @@ tfoot td{font-weight:700;border-bottom:0}
 
 <section class="card" id="trendCard" style="margin-bottom:14px">
  <div class="ch"><h2>Oxirgi 30 kun: tuxum berish va oʻlim</h2></div>
+ <div class="tsum" id="tSum"></div>
  <div class="grid g2 trend">
   <div><h4>Tuxum berish, %<span id="tPct"></span></h4><div class="chart" id="cPct"></div></div>
   <div><h4>Oʻlgan tovuqlar, bosh/kun<span id="tDead"></span></h4><div class="chart" id="cDead"></div></div>
@@ -243,7 +261,7 @@ tfoot td{font-weight:700;border-bottom:0}
 </section>
 
 <section class="card rep" id="repCard" style="margin-bottom:14px">
- <div class="ch"><h2>Oylik hisobot</h2></div>
+ <div class="ch"><h2>Oylar bo'yicha malumot</h2></div>
  <div class="scroll"><table>
   <thead><tr><th class="l">Oy</th><th>Kirim</th><th>Chiqim</th><th>Sof foyda</th><th class="dsk">Sotilgan tuxum, klitka</th><th class="dsk">Tuxum berish</th><th class="dsk">Oʻlgan</th></tr></thead>
   <tbody id="rmRows"><tr><td colspan="7" class="empty">Yuklanmoqda…</td></tr></tbody>
@@ -434,16 +452,16 @@ function miniChart(box,pts,o){
  for(let i=0,ng=Math.round((hi-lo)/step);i<=ng;i++){const v=lo+i*step;s+=`<line class="grid-l" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${o.ax(v)}</text>`}
  const every=Math.ceil(pts.length/Math.floor((W-L)/48));
  pts.forEach((p,i)=>{if((pts.length-1-i)%every===0){const d=parseISO(p.date);s+=`<text class="ax" x="${cx(i)}" y="${H-7}" text-anchor="middle">${d.getDate()} ${MOS[d.getMonth()]}</text>`}});
+ // Kiritilmagan kunlarda chiziq uziladi
+ const path=k=>{let d='',pen=false;pts.forEach((p,i)=>{if(p[k]==null){pen=false;return}d+=(pen?'L':'M')+cx(i)+','+y(p[k]);pen=true});return d};
  if(o.bar){
   const bw=Math.max(2,Math.min(14,cw-3));
   pts.forEach((p,i)=>{if(!p.v)return;const x=cx(i)-bw/2,yy=y(p.v),r=Math.min(4,bw/2,y(0)-yy);
-   s+=`<path class="br" d="M${x},${y(0)}V${yy+r}Q${x},${yy} ${x+r},${yy}H${x+bw-r}Q${x+bw},${yy} ${x+bw},${yy+r}V${y(0)}Z"/>`});
- }else{
-  // Kiritilmagan kunlarda chiziq uziladi
-  let d='',pen=false;pts.forEach((p,i)=>{if(p.v==null){pen=false;return}d+=(pen?'L':'M')+cx(i)+','+y(p.v);pen=true});
-  s+=`<path class="ln" d="${d}"/>`;
-  const li=pts.map(p=>p.v!=null).lastIndexOf(true);s+=`<circle class="pt" cx="${cx(li)}" cy="${y(pts[li].v)}" r="4.5"/>`;
- }
+   s+=`<path class="br${o.avg?' lt':''}" d="M${x},${y(0)}V${yy+r}Q${x},${yy} ${x+r},${yy}H${x+bw-r}Q${x+bw},${yy} ${x+bw},${yy+r}V${y(0)}Z"/>`});
+ }else s+=`<path class="ln${o.avg?' thin':''}" d="${path('v')}"/>`;
+ // 7 kunlik oʻrtacha — qalin chiziq (kunlik sakrashlar orasidan asosiy yoʻnalish)
+ if(o.avg)s+=`<path class="av${o.bar?' d':''}" d="${path('a')}"/>`;
+ if(!o.bar){const k=o.avg?'a':'v',li=pts.map(p=>p[k]!=null).lastIndexOf(true);if(li>=0)s+=`<circle class="pt" cx="${cx(li)}" cy="${y(pts[li][k])}" r="4.5"/>`}
  pts.forEach((p,i)=>{s+=`<rect class="hit" data-i="${i}" x="${L+cw*i}" y="${T}" width="${cw}" height="${H-T-B}" rx="3"/>`});
  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label}">${s}</svg><div class="tip" hidden></div>`;
  const tip=box.querySelector('.tip'),svg=box.querySelector('svg');let on=null;
@@ -516,11 +534,29 @@ function trendInit(){
  const pts=[];for(let i=29;i>=0;i--){const dt=addDays(today,-i),d=by[dt];pts.push({date:dt,d})}
  // Bugun hali kiritilmagan boʻlsa, grafik kechagi kun bilan tugaydi
  if(!pts[29].d)pts.pop();
+ // 7 kunlik oʻrtacha: shu kun va oldingi 6 kun (kiritilgan kunlar boʻyicha). Tuxum berish — jami tuxum ÷ jami tovuq
+ const win=(dt,n=7)=>{const R=[];for(let k=0;k<n;k++){const d=by[addDays(dt,-k)];if(d)R.push(d)}return R};
+ const avgPct=R=>{const h=R.reduce((a,d)=>a+d.hens,0);return h?R.reduce((a,d)=>a+d.eggs,0)/h*100:null};
+ const avgDead=R=>{const X=R.filter(d=>d.dead!=null);return X.length?X.reduce((a,d)=>a+d.dead,0)/X.length:null};
+ for(const p of pts){const R=p.d?win(p.date):[];p.ap=R.length>=3?avgPct(R):null;p.ad=R.length>=3?avgDead(R):null}
  const tip=(l,v)=>`<div><span>${l}</span>${v}</div>`;
- miniChart($('cPct'),pts.map(p=>({...p,v:p.d?p.d.pct:null})),{label:'Tuxum berish foizi, oxirgi 30 kun',ax:v=>fmt(v)+'%',
-  tip:p=>tip('Tuxum berish','<strong>'+pctStr(p.v)+'</strong>')+tip('Olingan tuxum',fmt(p.d.eggs))+tip('Tovuqlar',fmt(p.d.hens))});
- miniChart($('cDead'),pts.map(p=>({...p,v:p.d?p.d.dead:null})),{bar:1,label:'Kunlik oʻlgan tovuqlar, oxirgi 30 kun',ax:v=>fmt(v),
-  tip:p=>tip('Oʻlgan','<strong>'+fmt(p.v)+' bosh</strong>')+tip('Tovuqlar',fmt(p.d.hens))+tip('Ulushi',(p.v/p.d.hens*100).toFixed(2).replace('.',',')+'%')});
+ miniChart($('cPct'),pts.map(p=>({...p,v:p.d?p.d.pct:null,a:p.ap})),{avg:1,label:'Tuxum berish foizi, oxirgi 30 kun',ax:v=>fmt(v)+'%',
+  tip:p=>tip('Tuxum berish','<strong>'+pctStr(p.v)+'</strong>')+(p.a!=null?tip('7 kunlik oʻrtacha',pctStr(p.a)):'')+tip('Olingan tuxum',fmt(p.d.eggs))+tip('Tovuqlar',fmt(p.d.hens))});
+ miniChart($('cDead'),pts.map(p=>({...p,v:p.d?p.d.dead:null,a:p.ad})),{bar:1,avg:1,label:'Kunlik oʻlgan tovuqlar, oxirgi 30 kun',ax:v=>fmt(v),
+  tip:p=>tip('Oʻlgan','<strong>'+fmt(p.v)+' bosh</strong>')+(p.a!=null?tip('7 kunlik oʻrtacha',fq(Math.round(p.a*10)/10)):'')+tip('Tovuqlar',fmt(p.d.hens))+tip('Ulushi',(p.v/p.d.hens*100).toFixed(2).replace('.',',')+'%')});
+ document.querySelectorAll('#trendCard .lg').forEach(x=>x.remove());
+ $('cPct').insertAdjacentHTML('afterend','<div class="lg"><span><i></i>kunlik</span><span><i class="b"></i>7 kunlik oʻrtacha</span></div>');
+ $('cDead').insertAdjacentHTML('afterend','<div class="lg"><span><i class="c"></i>kunlik</span><span><i class="b r"></i>7 kunlik oʻrtacha</span></div>');
+ // Xulosa: oxirgi 7 kun va undan oldingi 7 kun (oxirgi kiritilgan kungacha)
+ const lastD=LD.length?LD[LD.length-1].date:null;
+ if(lastD){
+  const A=win(lastD),P=win(addDays(lastD,-7)),pa=avgPct(A),pp=avgPct(P);
+  const dA=A.reduce((a,d)=>a+(d.dead||0),0),dP=P.reduce((a,d)=>a+(d.dead||0),0);
+  // Oldingi hafta qiymati yonida: tuxum berish oshsa — yashil, oʻlim kamaysa — yashil
+  const ar=(a,b)=>a>b?'▲':a<b?'▼':'';
+  $('tSum').innerHTML=`<div><small>Tuxum berish · 7 kunlik oʻrtacha</small><b>${pctStr(pa)}</b>${pp!=null?`<span class="${pa>=pp?'up':'dn'}">${ar(pa,pp)} oldingi hafta ${pctStr(pp)}</span>`:''}</div>`+
+   `<div><small>Oʻlim · oxirgi 7 kun</small><b>${fmt(dA)}<em>bosh</em></b>${dP?`<span class="${dA<=dP?'up':'dn'}">${ar(dA,dP)} oldingi hafta ${fmt(dP)}</span>`:''}</div>`;
+ }else $('tSum').innerHTML='';
  const W=pts.filter(p=>p.d),last=W[W.length-1];
  $('tPct').textContent=last?pctStr(last.d.pct):'';
  $('tDead').textContent=last&&last.d.dead!=null?fmt(last.d.dead):'';
@@ -549,7 +585,7 @@ async function repInit(){
   RS[m]={m,done,n,P,kl,eggs,pct:hens?eggs/hens*100:null,dead,lastHens:D.length?D[D.length-1].hens:null,lays:D.length};
  }
  $('rmRows').innerHTML=M.map(m=>{const r=RS[m],net=r.P.in-r.P.out;
-  return `<tr data-m="${m}" tabindex="0" title="Batafsil"><td class="l">${monthTitle(m)}${r.done?'':`<span style="display:block;font-size:12px;color:var(--mut)">1–${r.n}, davom etmoqda</span>`}</td><td>${r.P.in?short(r.P.in):'—'}</td><td>${r.P.out?short(r.P.out):'—'}</td><td class="${net<0?'neg':'pos'}"><b>${r.P.in||r.P.out?short(net):'—'}</b></td><td class="dsk">${r.kl?fmt(r.kl):'—'}</td><td class="dsk">${pctStr(r.pct)}</td><td class="dsk">${r.lays?fmt(r.dead):'—'}</td></tr>`}).join('');
+  return `<tr data-m="${m}" tabindex="0" title="Batafsil"><td class="l">${m.slice(0,4)===cur.slice(0,4)?monthTitle(m).slice(0,-5):monthTitle(m)}${r.done?'':`<span style="display:block;font-size:12px;color:var(--mut)">1–${r.n} kun</span>`}</td><td>${r.P.in?short(r.P.in):'—'}</td><td>${r.P.out?short(r.P.out):'—'}</td><td class="${net<0?'neg':'pos'}"><b>${r.P.in||r.P.out?short(net):'—'}</b></td><td class="dsk">${r.kl?fmt(r.kl):'—'}</td><td class="dsk">${pctStr(r.pct)}</td><td class="dsk">${r.lays?fmt(r.dead):'—'}</td></tr>`}).join('');
 }
 // Bitta oy: kirim va chiqim turlari boʻyicha, tuxum va tovuqlar — roʻyxat koʻrinishida
 function repMonth(m){
