@@ -69,6 +69,12 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .daypick select{width:auto;min-width:0;flex:0 1 auto;min-height:36px;padding:6px 10px;font-weight:600;text-overflow:ellipsis}
 .daypick button{min-height:36px;width:36px;padding:0;justify-content:center;font-size:18px;flex:none}
 .lnote{font-size:13px;color:var(--mut);margin:-4px 0 12px}
+#layCard h2 small,.jcard h2 small{display:block;font-size:13px;font-weight:500;color:var(--mut);margin-top:2px}
+.jcard{display:block;margin-bottom:14px;color:inherit;text-decoration:none}
+.jcard:hover{border-color:var(--mut)}
+.jcard .go{font-size:20px;color:var(--mut)}
+#jTiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:600px){#jTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #layCard{scroll-margin-top:70px}
 
 /* 30 kunlik trend */
@@ -181,15 +187,14 @@ tfoot td{font-weight:700;border-bottom:0}
  .hero .side>div{border-left:0;padding:0;display:flex;justify-content:space-between;align-items:baseline}
 }
 </style>
-<!-- Tez oʻtish: Ombor va Joʻja sahifalari oldindan yuklab qoʻyiladi (Chrome/Edge), bosilganda darhol ochiladi -->
-<script type="speculationrules">{"prerender":[{"urls":["/ombor","/joja"],"eagerness":"eager"},{"urls":["/hamkorlar","/kassa"],"eagerness":"moderate"}]}</script>
+<!-- Tez oʻtish: bogʻlangan sahifalar oldindan yuklab qoʻyiladi (Chrome/Edge), bosilganda darhol ochiladi -->
+<script type="speculationrules">{"prerender":[{"urls":["/joja"],"eagerness":"eager"},{"urls":["/ombor","/hamkorlar","/kassa"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
 <header class="top">
  <div class="in">
   <div class="brand"><i aria-hidden="true">◐</i><div>Tovuq fermasi hisobi<small id="date"></small></div></div>
-  <a class="btn ghost" href="/ombor">▤ Ombor</a>
-  <a class="btn ghost" href="/joja">◒ Joʻja</a>
+  <a class="btn ghost" href="/admin">Admin</a>
  </div>
 </header>
 <main>
@@ -209,9 +214,14 @@ tfoot td{font-weight:700;border-bottom:0}
 <div class="hint" id="estnote" hidden style="margin:0 0 14px"></div>
 <div class="hint" id="empty" hidden style="margin-bottom:14px">Hali kirim-chiqim yozuvlari yoʻq. Admin panelda har kuni kiritib boring — bu yerda tahlil avtomatik chiqadi.</div>
 
+<a class="card jcard" id="jCard" href="/joja" hidden>
+ <div class="ch"><h2>1-sex: joʻja partiyasi<small id="jAge"></small></h2><span class="go" aria-hidden="true">→</span></div>
+ <div class="tiles" id="jTiles" style="margin:0"></div>
+</a>
+
 <section class="card" id="layCard" style="margin-bottom:14px">
  <div class="ch">
-  <h2>Tovuqlar va tuxum yigʻimi</h2>
+  <h2>3-sex: tovuqlar<small id="lAge"></small></h2>
   <div class="daypick">
    <button class="ghost" id="lprev" aria-label="Oldingi kun">‹</button>
    <select id="lday" aria-label="Kunni tanlash"></select>
@@ -411,8 +421,12 @@ function layInit(){
  const keep=LD.findIndex(d=>d.date===cur);
  layShow(keep>=0?keep:LD.length-1);
 }
+// 3-sex tovuqlari tugʻilgan kun: 2026-11-17 da 658 kunlik boʻlgan (foydalanuvchi, 2026-12-15)
+const HENS3_BORN='2025-01-28';
+const ageStr=(born,d)=>{const n=Math.round((parseISO(d)-parseISO(born))/864e5);return Math.floor(n/30.44)+' oylik · '+fmt(n)+' kun'};
 function layShow(i){
  li=i;const d=LD[i],nf=(v,u)=>v==null?'—<small>kiritilmagan</small>':fmt(v)+`<small>${u}</small>`;
+ $('lAge').textContent=ageStr(HENS3_BORN,d.date);
  $('lday').value=i;$('lprev').disabled=i<=0;$('lnext').disabled=i>=LD.length-1;
  $('lnote').hidden=!(i===LD.length-1&&d.date!==iso(new Date()));
  $('lnote').textContent=`Bugungi maʼlumot hali kiritilmagan — oxirgi kiritilgan kun: ${dayFull(d.date)}`;
@@ -565,6 +579,19 @@ function trendInit(){
 }
 let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(LD.length)trendInit()},200)});
 
+/* ---------- 1-sex: joʻja partiyasi (alohida hisob; batafsil /joja da) ---------- */
+// Raqamlar /joja sahifasi bilan bir xil: tirik = kelgan − oʻlgan, 1 joʻja tannarxi = jami xarajat ÷ tirik
+async function jojaInit(){
+ let L,D;try{[L,D]=await Promise.all([getJSON('/api/joja'),getJSON('/api/joja/dead')])}catch(e){return}
+ const J=L.filter(e=>e.cat==='joja'),n=J.reduce((a,e)=>a+(e.qty||0),0);if(!n){$('jCard').hidden=true;return}
+ const dead=D.reduce((a,d)=>a+d.dead,0),alive=n-dead,tot=L.reduce((a,e)=>a+e.amount,0),arr=J.map(e=>e.date).sort()[0],today=iso(new Date());
+ const days=Math.round((parseISO(today)-parseISO(arr))/864e5)+1;
+ $('jAge').textContent=days+' kunlik · '+dayLabel(arr)+'da kelgan';
+ $('jTiles').innerHTML=tile('Tirik',fmt(alive)+'<small>bosh</small>')+tile('Oʻlgan',fmt(dead)+`<small>${(dead/n*100).toFixed(2).replace('.',',')}%</small>`,dead?'bad':'')+
+  tile('Jami xarajat',short(tot)+'<small>soʻm</small>')+tile('1 joʻja tannarxi',fmt(tot/alive)+'<small>soʻm</small>','hl');
+ $('jCard').hidden=false;
+}
+
 /* ---------- Oylik hisobot: oylar taqqoslanadi (har qator — bitta oy) ---------- */
 // Joriy oy tepadagi karta bilan bir xil hisoblanadi (bugungacha, oylik chiqim — kirimi bor kunlar ulushi), tugagan oylar — toʻliq.
 let RA=null,RS={};
@@ -615,6 +642,7 @@ async function load(){
  try{
   const [e,l,st,ct,sa,ks]=await Promise.all([getEntries(from,today),getLay(addDays(today,-730),today).catch(()=>null),getStock().catch(()=>null),getContacts().catch(()=>null),getJSON(`/api/sales?from=${addDays(today,-60)}&to=${today}`).catch(()=>null),getKassa().catch(()=>null)]);
   E=e;LAY=l;ST=st;CT=ct;KS=ks;SALES=(sa&&sa.sales)||[];EFROM=from;actual();layInit();omborInit();kassaInit();qarzInit();trendInit();repInit();
+  jojaInit();
   $('err').hidden=true;
  }catch(err){$('err').textContent='Maʼlumotni yuklab boʻlmadi: '+err.message;$('err').hidden=false}
 }
