@@ -1193,6 +1193,36 @@ async function getJojaAll() {
   try { return Object.values(JSON.parse(fs.readFileSync(JFILE, 'utf8'))); }
   catch { writeJF(Object.fromEntries(JOJA_SEED.map(e => [e.id, e]))); return JOJA_SEED.slice(); }
 }
+// 2026-12-15: joʻjaxona daftaridan (foydalanuvchi bergan rasm) — joʻja ikki kunda keldi: 4-dek 30 000, 5-dek 29 200 (jami 59 200).
+// Pul 58 000 tasiga toʻlangan (× 10 800 = 626 400 000), 1 200 tasi bonus. Kunlik padej 5–14-dek; 10-dekabr qatori tagidagi
+// qoʻshimcha 59 ta foydalanuvchi aytgani boʻyicha 10-dekabrga qoʻshildi (100 + 59). Oxirgi qoldiq 58 466 — daftar bilan mos.
+// Faqat BIR MARTA (ferma:joja:dec26); padej faqat oʻsha kunga yozuv boʻlmasa qoʻyiladi.
+const JOJA_ARR = [
+  { id: 'seedjoja1', date: '2026-12-04', cat: 'joja', name: '30 000 ta joʻja × 10 800 soʻm (1-partiya)', qty: 30000, amount: 324000000, ts: 1 },
+  { id: 'seedjoja5', date: '2026-12-05', cat: 'joja', name: '29 200 ta joʻja (2-partiya: 28 000 × 10 800 soʻm + 1 200 bonus)', qty: 29200, amount: 302400000, ts: 5 }
+];
+const JOJA_DEAD = { '2026-12-05': 16, '2026-12-06': 80, '2026-12-07': 91, '2026-12-08': 195, '2026-12-09': 74, '2026-12-10': 159,
+  '2026-12-11': 42, '2026-12-12': 41, '2026-12-13': 20, '2026-12-14': 16 };
+let jojaDecDone = false, jojaSeedP = null;
+// Sahifa ikkala soʻrovni birga yuboradi — ikkalasi ham bitta yozish tugashini kutadi
+const jojaSeedOnce = () => (jojaSeedP = jojaSeedP || seedJojaDec());
+async function seedJojaDec() {
+  if (jojaDecDone) return;
+  if (R_URL && R_TOKEN) {
+    if ((await redis(['SET', 'ferma:joja:dec26', '1', 'NX'])) !== 'OK') { jojaDecDone = true; return; }
+  } else {
+    const f = path.join(path.dirname(FILE), 'joja-dec26.flag');
+    if (fs.existsSync(f)) { jojaDecDone = true; return; }
+    fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, '1');
+  }
+  jojaDecDone = true;
+  try {
+    await getJojaAll();
+    for (const e of JOJA_ARR) await putJoja(e);
+    const have = new Set((await getJDead()).map(d => d.date));
+    for (const [date, dead] of Object.entries(JOJA_DEAD)) if (!have.has(date)) await putJDead({ date, dead, ts: Date.now() });
+  } catch (e) { console.error('seedJojaDec', e.message); }
+}
 async function putJoja(e) {
   if (R_URL && R_TOKEN) return redis(['HSET', 'ferma:joja', e.id, JSON.stringify(e)]);
   const d = Object.fromEntries((await getJojaAll()).map(x => [x.id, x])); d[e.id] = e; writeJF(d);
@@ -1219,7 +1249,7 @@ function cleanJoja(b) {
   return { date: b.date, cat: b.cat, name, qty, amount };
 }
 app.get('/api/joja', async (req, res) => {
-  try { res.json((await getJojaAll()).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0))); }
+  try { await jojaSeedOnce(); res.json((await getJojaAll()).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0))); }
   catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
 });
 app.post('/api/joja', auth, async (req, res) => {
@@ -1262,7 +1292,7 @@ async function delJDead(date) {
   delete d[date]; fs.writeFileSync(JDFILE, JSON.stringify(d)); return true;
 }
 app.get('/api/joja/dead', async (req, res) => {
-  try { res.json((await getJDead()).sort((a, b) => b.date.localeCompare(a.date))); }
+  try { await jojaSeedOnce(); res.json((await getJDead()).sort((a, b) => b.date.localeCompare(a.date))); }
   catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
 });
 // Shu kunga yozuv boʻlsa — almashtiriladi (kuniga bitta son)
