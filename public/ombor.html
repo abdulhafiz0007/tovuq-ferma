@@ -104,11 +104,11 @@ function render(){
 
  // Ogohlantirish
  const w=[];
- if(!S.counted)w.push('<b>Ombor hali sanalmagan.</b> Omborni sanab, admin paneldagi «Ombor sanogʻi»ga kiriting.');
+ if(!S.counted)w.push('<b>Ombor hali sanalmagan.</b>');
  if(S.miss.length)w.push(`<b>${S.miss.length} kunda yem chiqimi kiritilmagan</b> (${S.miss.slice(0,5).map(dayLabel).join(', ')}${S.miss.length>5?' …':''}).`);
  $('warn').innerHTML=w.join('<br>');$('warn').hidden=!w.length;
 
- // Qoldiq jadvali — mahsulotni bossangiz, alohida sahifasi ochiladi
+ // Qoldiq jadvali — mahsulotni bosganda oyna (itemDlg)
  const rows=S.items.filter(i=>i.open||i.came||i.used||i.perDay);
  $('sMeta').textContent=(S.counted?dayLabel(S.from)+' sanogʻidan':dayLabel(addDays(S.from,1))+' dan')+' bugungacha';
  $('sRows').innerHTML=rows.length?rows.map(i=>{const [c,t]=stockState(i);

@@ -61,9 +61,6 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 #ctrows tr{cursor:pointer}
 #ctrows tr:hover td,#ctrows tr:focus-visible td{background:var(--soft)}
 #ctrows tr:focus-visible{outline:0}
-.md-s{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 2px;padding:8px 12px;background:var(--soft);border-radius:8px;font-size:14px}
-.md-s span{display:inline-flex;align-items:center;gap:7px;font-weight:600}
-.md-s b{font-variant-numeric:tabular-nums}
 .s{display:none}
 #ctable thead th{position:sticky;top:0;background:var(--card);z-index:1}
 
@@ -135,22 +132,6 @@ tfoot td{font-weight:700;border-bottom:0}
 .k .nd{color:var(--mut);font-weight:500}
 .hero .side b.nd{font-size:15px;font-weight:500;opacity:.8}
 
-/* Modal */
-dialog{border:0;padding:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(480px,calc(100% - 32px));max-height:min(640px,calc(100dvh - 48px));box-shadow:0 20px 60px rgba(0,0,0,.35)}
-dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
-.md{display:flex;flex-direction:column;max-height:inherit}
-.md-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
-.md-h small{display:block;font-size:13px;color:var(--mut)}
-.md-h .tot{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
-.md-x{background:var(--soft);color:var(--ink);width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border-radius:50%;font-size:20px;flex:none}
-.md-b{overflow-y:auto;padding:4px 20px;outline:0}
-.md-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
-.md-r:last-child{border-bottom:0}
-.md-r b{font-weight:600}
-.md-r span{grid-column:1;font-size:13px;color:var(--mut)}
-.md-r .a{grid-row:1/3;grid-column:2;align-self:center;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.md-f{display:flex;justify-content:space-between;gap:12px;padding:14px 20px calc(14px + env(safe-area-inset-bottom,0px));background:var(--soft);border-radius:0 0 16px 16px;font-size:14px}
-.md-f b{font-variant-numeric:tabular-nums}
 
 @media (max-width:860px){
  .g32{grid-template-columns:minmax(0,1fr)}
@@ -239,7 +220,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
  <div id="omOutD">
   <div class="scroll"><table><thead><tr><th class="l">Mahsulot</th><th>kg</th><th>Narxi</th><th>Summa, soʻm</th></tr></thead><tbody id="omOutRows"></tbody><tfoot id="omOutFoot"></tfoot></table></div>
  </div>
- <p class="note" style="margin-top:12px"><a href="/ombor">Yem ombori boʻlimi →</a> qoldiq, tez tugaydigan mahsulotlar va kelgan yem tarixi</p>
+ <p class="note" style="margin-top:12px"><a href="/ombor">Yem ombori →</a></p>
 </section>
 
 <section class="card" id="kCard" style="margin-bottom:14px" hidden>
@@ -262,8 +243,7 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 </section>
 
 <section class="card rep" id="repCard" style="margin-bottom:14px">
- <div class="ch"><h2>Oylik hisobot</h2><span class="meta">oylar taqqoslanadi</span></div>
- <p class="note" style="margin:0 0 6px">Oyni bossangiz, kirim va chiqim turlari, tuxum va tovuqlar boʻyicha chiqadi</p>
+ <div class="ch"><h2>Oylik hisobot</h2></div>
  <div class="scroll"><table>
   <thead><tr><th class="l">Oy</th><th>Kirim</th><th>Chiqim</th><th>Sof foyda</th><th class="dsk">Sotilgan tuxum, klitka</th><th class="dsk">Tuxum berish</th><th class="dsk">Oʻlgan</th></tr></thead>
   <tbody id="rmRows"><tr><td colspan="7" class="empty">Yuklanmoqda…</td></tr></tbody>
@@ -272,15 +252,14 @@ dialog::backdrop{background:rgba(10,20,15,.55);backdrop-filter:blur(2px)}
 
 <section class="card" id="d30">
  <div class="ch" style="display:block"><h2>Oxirgi 30 kunda kirim va chiqim</h2><p class="note" id="c30"></p></div>
- <p class="note hint30">Kunni bossangiz, oʻsha kunning kirim va chiqimi batafsil chiqadi</p>
  <div class="scroll" id="ctable"><table><thead><tr><th class="l">Sana</th><th>Kirim</th><th>Chiqim</th><th>Sof foyda</th></tr></thead><tbody id="ctrows"></tbody></table></div>
 </section>
 </main>
 
-<dialog id="dlg" aria-labelledby="dlgT">
+<dialog class="lst" id="dlg" aria-labelledby="dlgT">
  <div class="md">
   <div class="md-h"><div><small id="dlgT"></small><div class="tot" id="dlgTot"></div></div><button class="md-x" id="dlgX" aria-label="Yopish">×</button></div>
-  <div class="md-b" id="dlgB" tabindex="-1" autofocus></div>
+  <div class="md-b" id="dlgB" tabindex="-1"></div>
   <div class="md-f" id="dlgF"></div>
  </div>
 </dialog>
@@ -359,7 +338,7 @@ function openDay(types,date,L=E,fx=FX){
    const u=(CAT[e.cat]||{}).unit||'',d=[];
    if(e.qty)d.push(fq(e.qty)+(u?' '+u:'')+' × '+fmt(e.amount/e.qty)+' soʻm');
    if(e.note)d.push(esc(e.note));
-   return `<div class="md-r"><b>${esc(catName(e.cat))}</b><span>${d.join(' · ')||'&nbsp;'}</span><div class="a ${isIn?'pos':''}">${isIn?'+':'−'}${fmt(e.amount)}</div></div>`;
+   return `<div class="md-r"><b>${esc(catName(e.cat))}</b><span>${d.join(' · ')||''}</span><div class="a ${isIn?'pos':''}">${isIn?'+':'−'}${fmt(e.amount)}</div></div>`;
   });
   if(!isIn&&T.fix)r.push(`<div class="md-r"><b>Oylik chiqimlar ulushi</b><span>oylik toʻlovlarning bir kunlik qismi</span><div class="a">−${fmt(T.fix)}</div></div>`);
   const body=r.join('')||`<div class="empty">${isIn?'Kirim':'Chiqim'} kiritilmagan</div>`;
@@ -546,7 +525,7 @@ function trendInit(){
  $('tPct').textContent=last?pctStr(last.d.pct):'';
  $('tDead').textContent=last&&last.d.dead!=null?fmt(last.d.dead):'';
  const dead=W.reduce((a,p)=>a+(p.d.dead||0),0),h0=W.length?W[0].d.hens:0;
- $('tNote').innerHTML=W.length?`${W.length} kunda <b>${fmt(dead)}</b> bosh oʻldi — kuniga oʻrtacha ${fq(dead/W.length)}, podaning <b>${(dead/h0*100).toFixed(1).replace('.',',')}%</b> (${dayLabel(W[0].date)}dagi ${fmt(h0)} boshdan). Ustun yoki nuqta ustiga bossangiz, oʻsha kun chiqadi.`:'';
+ $('tNote').innerHTML=W.length?`${W.length} kunda <b>${fmt(dead)}</b> bosh oʻldi — kuniga oʻrtacha ${fq(dead/W.length)}, podaning <b>${(dead/h0*100).toFixed(1).replace('.',',')}%</b> (${dayLabel(W[0].date)}dagi ${fmt(h0)} boshdan).`:'';
 }
 let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(LD.length)trendInit()},200)});
 
@@ -575,7 +554,7 @@ async function repInit(){
 // Bitta oy: kirim va chiqim turlari boʻyicha, tuxum va tovuqlar — roʻyxat koʻrinishida
 function repMonth(m){
  const r=RS[m];if(!r)return;
- const P=r.P,net=P.in-P.out,row=(b,sp,a,cls='')=>`<div class="md-r"><b>${b}</b><span>${sp||'&nbsp;'}</span><div class="a ${cls}">${a}</div></div>`;
+ const P=r.P,net=P.in-P.out,row=(b,sp,a,cls='')=>`<div class="md-r"><b>${b}</b><span>${sp||''}</span><div class="a ${cls}">${a}</div></div>`;
  const q=c=>P.L.reduce((a,e)=>a+(e.type==='in'&&e.cat===c?e.qty||0:0),0);
  let h=`<div class="md-s"><span><i class="dot d-in"></i>Kirim</span><b>${money(P.in)}</b></div>`;
  h+=Object.entries(P.inCats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>{const k=q(c),u=(CAT[c]||{}).unit;return row(esc(catName(c)),k&&u?fmt(k)+' '+u+' · oʻrtacha '+fmt(v/k)+' soʻm':'',fmt(v),'pos')}).join('')||row('Kirim yoʻq','','—');

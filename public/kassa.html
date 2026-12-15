@@ -84,7 +84,7 @@ function render(){
  }
  h+=`<tr class="day"><td class="l" colspan="3">${dayLabel(K.cfg.openDate)} — boshlangʻich qoldiq</td><td><b>${fmt(op)}</b></td></tr>`;
  $('rows').innerHTML=h;
- $('note').innerHTML=`Kassa ${dayLabel(K.cfg.openDate)} dan yuritiladi. Kirim — xaridorlardan olingan pul va «kassaga tushdi» belgili kirimlar; chiqim — yetkazuvchilarga toʻlovlar, «kassadan toʻlandi» belgili xarajatlar va kunlik ish haqi. Tuxum sotuvi kassaga xaridor pul berganda (toʻlov) tushadi.`;
+ $('note').textContent=dayLabel(K.cfg.openDate)+' dan';
 }
 function seg(id,set){document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b));set(b.dataset.v);render()})}
 seg('fType',v=>fType=v);

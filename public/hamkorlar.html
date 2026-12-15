@@ -94,8 +94,7 @@ function render(){
  const s=f=>R.reduce((a,x)=>a+x.l[f],0);
  $('lFoot').innerHTML=R.length?`<tr><td class="l">Jami</td><td class="dsk"></td><td>${S?fmt(s('got')):fmt(R.reduce((a,x)=>a+kl(x.c.id),0))}</td><td${S?'':' class="dsk"'}>${fmt(s('paid'))}</td><td>${fmt(s('debt'))}</td></tr>`:'';
  const od=[...new Set(R.map(x=>x.c.openDate))];
- $('lNote').innerHTML=`Qarz = boshlangʻich qarz (${od.map(dayLabel).join(', ')||'—'} holatiga) + shundan keyin ${S?'kelgan yem (kg × partiya narxi)':'sotilgan tuxum'} − toʻlovlar. Qatorni bossangiz, oldi-berdisi chiqadi.`+
-  (S&&R.some(x=>x.l.est)?' <b>~</b> — partiya narxi kiritilmagan, ombordagi joriy narx olingan.':'');
+ $('lNote').innerHTML=S&&R.some(x=>x.l.est)?'<b>~</b> — taxminiy (partiya narxi yozilmagan)':'';$('lNote').hidden=!$('lNote').innerHTML;
  
 }
 // ---------- Boshqaruv ----------
@@ -126,12 +125,11 @@ function ctDlg(id){
  }else{
   // Tuxum olish tarixi (1-dekabrdan) — 12-dekabrgacha boʻlganlari qarzga qoʻshilmaydi (kulrang)
   const T=buys(c.id).sort((a,b)=>b.date.localeCompare(a.date)),kl=T.reduce((a,e)=>a+(e.qty||0),0);
-  b+=lsec('Tuxum olish tarixi — '+dayLabel(H0)+' dan',fmt(kl)+' klitka');
+  b+=lsec('Tuxum olish tarixi',fmt(kl)+' klitka');
   b+=T.map(e=>lrow(dayLabel(e.date)+', '+WD[parseISO(e.date).getDay()],(e.qty?fmt(e.amount/e.qty)+' soʻmdan':'')+(e.date<c.openDate?' · qarzga qoʻshilmagan ('+dayLabel(c.openDate)+'gacha)':''),fmt(e.qty||0)+' klitka',fmt(e.amount)+' soʻm','')).join('')||'<p class="empty">Hali tuxum olmagan</p>';
   b+=ob;
  }
- lstOpen((S?'Yem yetkazuvchi':'Tuxum xaridori')+' · '+esc(c.name),money(l.debt),S?'bizning qarzimiz':'uning bizga qarzi',b,
-  `<span>${S?'Toʻlov qilish — admin panelda':'Toʻlov kiritish — admin panelda'}</span><b class="${l.debt>0?'neg':''}">${money(l.debt)}</b>`);
+ lstOpen((S?'Yem yetkazuvchi':'Tuxum xaridori')+' · '+esc(c.name),money(l.debt),S?'bizning qarzimiz':'uning bizga qarzi',b,'');
 }
 async function load(){
  try{

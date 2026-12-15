@@ -82,7 +82,6 @@ tfoot td{font-weight:700;border-bottom:0}
   <div class="list" id="list"></div>
  </section>
 </div>
-<p class="note" style="margin-top:0">Joʻja xarajatlari tovuq fermasining kirim-chiqimi va sof foydasiga qoʻshilmaydi — alohida hisob.</p>
 </main>
 <script src="/common.js"></script>
 <script src="/joja.js"></script>
@@ -111,7 +110,7 @@ function render(L,D){
  $('fRows').innerHTML=Object.keys(FD).sort().reverse().map(d=>{const o=FD[d];return `<tr><td class="l">${dayLabel(d)}</td><td>${o.sol?(o.se?'~':'')+fmt(o.sol):'—'}</td><td>${o.pro?fmt(o.pro):'—'}</td><td class="dsk">${fmt(o.a)}</td></tr>`}).join('')||'<tr><td colspan="4" class="empty">Hali yoqilgʻi yozilmagan</td></tr>';
  $('fFoot').innerHTML=Fu.F.length?`<tr><td class="l">Jami</td><td>${Fu.sol.est?'~':''}${fmt(Fu.sol.n)}</td><td>${fmt(Fu.pro.amount)}</td><td class="dsk">${fmt(Fu.sol.amount+Fu.pro.amount)}</td></tr>`:'';
  const ne=Fu.sol.est;
- $('fNote').hidden=!ne;$('fNote').innerHTML=ne?`<b>~</b> — ${ne} ta solarka yozuvida litr yozilmagan, summadan taxmin qilindi (1 litr 14 500 soʻm). Kiritganda nomiga yozing: «Solarka 200 litr».`:'';
+ $('fNote').hidden=!ne;$('fNote').innerHTML=ne?`<b>~</b> — taxminiy (litr yozilmagan)`:'';
  const bc={};for(const e of L)bc[e.cat]=(bc[e.cat]||0)+e.amount;
  const cm=Math.max(1,...Object.values(bc));
  $('catN').textContent=money(tot);
