@@ -446,7 +446,7 @@ function layShow(i){
  const cn=id=>((CT&&CT.contacts.find(c=>c.id===id))||{}).name||id;
  const PN={oylik:'oyligidan',qarz:'qarzga'};
  $('lsale').hidden=!it.length&&!rt.length;
- $('lsale').innerHTML=it.length||rt.length?`<h3>Kimga ketdi</h3><div class="ls">${it.map(([k,v])=>`<span>${esc(cn(k))}<b>${fmt(v)}</b></span>`).join('')}<span class="t">Optom<b>${fmt(sold)}</b></span><span>Maydalab<b class="${may<0?'neg':''}">${fmt(may)}</b></span><span>Siniq<b>${fmt(br)}</b></span></div>`+
+ $('lsale').innerHTML=it.length||rt.length?`<h3>Kimga ketdi</h3><div class="ls">${it.length?`<span class="t">Optom — ${it.map(([k,v])=>esc(cn(k))+(it.length>1?' '+fmt(v):'')).join(', ')}<b>${fmt(sold)}</b></span>`:''}<span>Maydalab<b class="${may<0?'neg':''}">${fmt(may)}</b></span><span>Siniq<b>${fmt(br)}</b></span></div>`+
   `<h3 style="margin-top:12px">Maydalab sotilgan</h3><div class="ls">${rt.map(r=>`<span>${esc(r.who)}${r.kind==='siniq'?' · siniq':''}${PN[r.pay]?' · '+PN[r.pay]:''}<b>${fmt(r.q)}</b></span>`).join('')}${nb>0?`<span class="meta">kimga yozilmagan<b>${fmt(nb)}</b></span>`:''}${ns>0?`<span class="meta">siniq, kimga yozilmagan<b>${fmt(ns)}</b></span>`:''}</div>`:'';
 }
 $('lday').onchange=()=>layShow(+$('lday').value);

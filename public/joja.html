@@ -24,6 +24,13 @@
 .list .d{display:flex;justify-content:space-between;background:var(--soft);border-radius:8px;padding:6px 10px;margin-top:12px;font-size:13px;font-weight:600}
 .list .d:first-child{margin-top:0}
 .list .d span:last-child{font-variant-numeric:tabular-nums}
+.ftiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 12px}
+.ftiles div{background:var(--soft);border-radius:10px;padding:12px 14px;min-width:0}
+.ftiles small{display:block;font-size:12px;color:var(--mut)}
+.ftiles b{display:block;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ftiles b em{font-style:normal;font-size:13px;font-weight:500;color:var(--mut);margin-left:4px}
+.ftiles span{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+tfoot td{font-weight:700;border-bottom:0}
 </style>
 <script type="speculationrules">{"prerender":[{"urls":["/"],"eagerness":"moderate"}]}</script>
 </head>
@@ -53,6 +60,16 @@
   <thead><tr><th class="l">Sana</th><th>Oʻlgan, bosh</th><th class="dsk">Ulushi</th><th>Tirik qoldi</th></tr></thead>
   <tbody id="drows"></tbody>
  </table></div>
+</section>
+
+<section class="card" style="margin-bottom:14px">
+ <div class="ch"><h2>Isitish: solarka va propan</h2><span class="meta" id="fMeta"></span></div>
+ <div class="ftiles" id="fTiles"></div>
+ <div class="scroll" style="max-height:340px"><table>
+  <thead><tr><th class="l">Sana</th><th>Solarka, litr</th><th>Propan, soʻm</th><th class="dsk">Jami, soʻm</th></tr></thead>
+  <tbody id="fRows"></tbody><tfoot id="fFoot"></tfoot>
+ </table></div>
+ <p class="note" id="fNote" hidden></p>
 </section>
 
 <div class="grid g2">
@@ -85,6 +102,16 @@ function render(L,D){
  $('dN').textContent=D.length?`${D.length} kunda ${fmt(dead)} bosh`:'';
  $('drows').innerHTML=D.map(d=>`<tr><td class="l">${dayLabel(d.date)}</td><td class="${d.dead?'neg':''}">${fmt(d.dead)}</td><td class="dsk">${n?pc(d.dead/n):''}</td><td>${n?fmt(al[d.date]):''}</td></tr>`).join('')
   ||'<tr><td colspan="4" class="empty">Hali kiritilmagan</td></tr>';
+ // Isitish: jami solarka (litr) va propan (balon), kunlar boʻyicha
+ const Fu=jojaFuel(L),tl=(x,u)=>(x.est?'~':'')+fmt(x.n)+`<em>${u}</em>`;
+ $('fMeta').textContent=Fu.days?dayLabel(Fu.from)+' dan · '+Fu.days+' kun':'';
+ $('fTiles').innerHTML=`<div><small>Solarka</small><b>${tl(Fu.sol,'litr')}</b><span>${money(Fu.sol.amount)}${Fu.days?' · kuniga ~'+fmt(Fu.sol.n/Fu.days)+' litr':''}</span></div>`+
+  `<div><small>Propan</small><b>${short(Fu.pro.amount)}<em>soʻm</em></b><span>${Fu.days?'kuniga ~'+money(Fu.pro.amount/Fu.days):''}</span></div>`;
+ const FD={};for(const f of Fu.F){const o=FD[f.e.date]=FD[f.e.date]||{sol:0,pro:0,a:0,se:0,pe:0};if(f.k==='sol'){o.sol+=f.n;o.se|=f.est}else if(f.k==='pro'){o.pro+=f.e.amount}o.a+=f.e.amount}
+ $('fRows').innerHTML=Object.keys(FD).sort().reverse().map(d=>{const o=FD[d];return `<tr><td class="l">${dayLabel(d)}</td><td>${o.sol?(o.se?'~':'')+fmt(o.sol):'—'}</td><td>${o.pro?fmt(o.pro):'—'}</td><td class="dsk">${fmt(o.a)}</td></tr>`}).join('')||'<tr><td colspan="4" class="empty">Hali yoqilgʻi yozilmagan</td></tr>';
+ $('fFoot').innerHTML=Fu.F.length?`<tr><td class="l">Jami</td><td>${Fu.sol.est?'~':''}${fmt(Fu.sol.n)}</td><td>${fmt(Fu.pro.amount)}</td><td class="dsk">${fmt(Fu.sol.amount+Fu.pro.amount)}</td></tr>`:'';
+ const ne=Fu.sol.est;
+ $('fNote').hidden=!ne;$('fNote').innerHTML=ne?`<b>~</b> — ${ne} ta solarka yozuvida litr yozilmagan, summadan taxmin qilindi (1 litr 14 500 soʻm). Kiritganda nomiga yozing: «Solarka 200 litr».`:'';
  const bc={};for(const e of L)bc[e.cat]=(bc[e.cat]||0)+e.amount;
  const cm=Math.max(1,...Object.values(bc));
  $('catN').textContent=money(tot);
