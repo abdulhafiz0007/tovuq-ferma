@@ -43,7 +43,6 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
 
 <section class="card login" id="login" hidden>
  <h1>Kirish</h1>
- <p class="note" style="margin:0 0 16px">Maʼlumot kiritish uchun login va parolni yozing.</p>
  <form id="lform" class="f" style="grid-template-columns:1fr">
   <div><label for="u">Login</label><input id="u" autocomplete="username" required></div>
   <div><label for="p">Parol</label><input id="p" type="password" autocomplete="current-password" required></div>
@@ -54,7 +53,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
 <section id="panel" hidden>
  <!-- ===== Kunlik yozuvlar ===== -->
  <div id="tab-log">
-  <div class="grid g32">
+  <div>
    <form class="card" id="eform" autocomplete="off">
     <div class="ch">
      <h2 id="ftitle">Yangi yozuv</h2>
@@ -71,7 +70,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
      <div class="qp"><label for="fprice">1 <span id="funit2"></span> narxi, soʻm</label><input id="fprice" inputmode="decimal" placeholder="masalan: 36 000"></div>
      <div class="full-sm" id="amtbox"><label for="famt">Jami summa, soʻm *</label><input id="famt" inputmode="decimal" required><div class="calc" id="fcalc"></div></div>
      <div class="full-sm" id="cashbox"><label for="fcash" id="fcashL">Kassadan toʻlandi</label><select id="fcash"><option value="naqd">Ha — kassadan</option><option value="">Yoʻq — kassaga taʼsir qilmaydi</option></select></div>
-     <div class="wide" id="buyerbox"><label for="fbuyer">Xaridor <span class="meta">(kimga sotildi — qarzi <a href="/hamkorlar" target="_blank">/hamkorlar</a> da hisoblanadi)</span></label><select id="fbuyer"></select></div>
+     <div class="wide" id="buyerbox"><label for="fbuyer">Xaridor</label><select id="fbuyer"></select></div>
      <div class="wide"><label for="fnote">Izoh</label><input id="fnote" maxlength="200" placeholder="masalan: Toshkent bozoriga, haydovchi Akmal"></div>
     </div>
     <div class="actions">
@@ -81,17 +80,6 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
     </div>
    </form>
 
-   <div class="card">
-    <div class="ch"><h2 id="dtitle">Kun yakuni</h2>
-     <div class="daynav"><button class="ico" id="dprev" aria-label="Oldingi kun">‹</button><button class="ico" id="dtoday">Bugun</button><button class="ico" id="dnext" aria-label="Keyingi kun">›</button></div>
-    </div>
-    <div class="sum3">
-     <div class="row"><span><i class="dot d-in"></i>Kirim</span><b id="din">–</b></div>
-     <div class="row"><span><i class="dot d-out"></i>Chiqim</span><b id="dout">–</b></div>
-     <div class="row"><span>Sof natija</span><b id="dnet">–</b></div>
-    </div>
-    <p class="note" id="dcount"></p>
-   </div>
   </div>
  </div>
 
@@ -99,7 +87,6 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
  <div class="grid g2" style="margin-top:14px">
   <form class="card" id="epForm" autocomplete="off">
    <div class="ch"><h2>Tuxum narxi</h2><span class="meta" id="epNow"></span></div>
-   <p class="note" style="margin:0 0 10px">1 klitka narxi. Yigʻim sahifasida kiritilgan sotuvlar (kimga necha klitka) shu narx bilan kirimga va xaridor qarziga tushadi. Yangi narx qoʻyilmaguncha oxirgisi amal qiladi.</p>
    <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
     <div><label for="epDate">… shu kundan boshlab</label><input id="epDate" type="date" required></div>
     <div><label for="epPrice">1 klitka narxi, soʻm</label><input id="epPrice" inputmode="decimal" placeholder="masalan: 36 000" required></div>
@@ -108,8 +95,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
    <div class="scroll" style="margin-top:12px;max-height:220px"><table><thead><tr><th class="l">Sanadan</th><th>Narxi</th><th style="width:40px"></th></tr></thead><tbody id="epRows"></tbody></table></div>
   </form>
   <form class="card" id="payForm" autocomplete="off">
-   <div class="ch"><h2>Toʻlovlar</h2><a class="meta" href="/hamkorlar" target="_blank">qarzlar →</a></div>
-   <p class="note" style="margin:0 0 10px">Yetkazuvchini tanlasangiz — <b>biz pul berdik</b>, xaridorni — <b>undan pul oldik</b>.</p>
+   <div class="ch"><h2>Toʻlovlar</h2></div>
    <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
     <div class="wide"><label for="payWho">Kim</label><select id="payWho" required></select></div>
     <div><label for="payDate">Sana</label><input id="payDate" type="date" required></div>
@@ -123,12 +109,10 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
 
  <!-- ===== Kassa ===== -->
  <div class="card" style="margin-top:14px">
-  <div class="ch"><h2>Kassa</h2><a class="meta" href="/kassa" target="_blank">kassa harakatlari →</a></div>
-  <div class="tiles" id="kTiles" style="display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px"></div>
+  <div class="ch"><h2>Kassa</h2></div>
   <div class="grid g2" style="margin:0">
    <form id="kOpForm" autocomplete="off">
     <h3 style="font-size:14px;margin:0 0 6px">Kassa harakati</h3>
-    <p class="note" style="margin:0 0 8px">Foyda hisobiga kirmaydigan pul: egasi pul qoʻshdi yoki oldi va h.k. Oddiy xarajat va kirimlar yuqoridagi kirim-chiqim formasidan «Kassadan toʻlandimi — Ha» bilan kiritiladi.</p>
     <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
      <div><label for="kType">Turi</label><select id="kType"><option value="in">Kassaga kirim</option><option value="out">Kassadan chiqim</option></select></div>
      <div><label for="kDate">Sana</label><input id="kDate" type="date" required></div>
@@ -140,7 +124,6 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
    </form>
    <form id="kCfgForm" autocomplete="off">
     <h3 style="font-size:14px;margin:0 0 6px">Boshlangʻich qoldiq</h3>
-    <p class="note" style="margin:0 0 8px">Kassa hisobi boshlanadigan kun ertalab kassada qancha naqd pul bor edi. Shu kundan boshlab barcha harakatlar qoʻshiladi.</p>
     <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
      <div class="wide"><label for="kOpenDate">Kassa boshlanadigan sana</label><input id="kOpenDate" type="date" required></div>
      <div class="wide"><label for="kOpenNaqd">Kassadagi pul, soʻm</label><input id="kOpenNaqd" inputmode="decimal" placeholder="0"></div>
@@ -153,7 +136,7 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
  <!-- ===== Hamkorlar (kontragentlar) ===== -->
  <div class="card" style="margin-top:14px">
   <div class="ch"><h2>Hamkorlar</h2><div style="display:flex;gap:8px"><button type="button" class="ghost" id="ctAddS">＋ Yetkazuvchi</button><button type="button" class="ghost" id="ctAddB">＋ Xaridor</button></div></div>
-  <div class="scroll"><table><thead><tr><th class="l">Ismi</th><th class="l">Turi</th><th class="l">Telefon</th><th class="l">Izoh / nima</th><th>Boshlangʻich qarz</th><th style="width:40px"></th></tr></thead><tbody id="ctRows"></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th class="l">Ismi</th><th class="l">Turi</th><th style="width:40px"></th></tr></thead><tbody id="ctRows"></tbody></table></div>
   <form id="ctForm" autocomplete="off" hidden style="margin-top:14px;background:var(--soft);border-radius:10px;padding:12px">
    <h3 id="ctTitle" style="font-size:14px;margin:0 0 8px"></h3>
    <div class="form-grid">
@@ -169,19 +152,6 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
   </form>
  </div>
 
- <!-- ===== Dashboardga kirishlar ===== -->
- <div class="card" style="margin-top:14px">
-  <div class="ch">
-   <h2>Dashboardga kirishlar</h2>
-   <label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px"><input type="checkbox" id="vmine" style="width:auto;min-height:0"> Oʻzimning kirishlarimni ham koʻrsat</label>
-  </div>
-  <div class="grid g6" id="vsum" style="margin-bottom:6px"></div>
-  <div class="scroll" style="max-height:420px"><table>
-   <thead><tr><th class="l">Sana va vaqt</th><th class="l">Qurilma</th><th class="l">Shahar</th></tr></thead>
-   <tbody id="vrows"></tbody>
-  </table></div>
-  <p class="note">Oxirgi 3 kundagi kirishlar koʻrsatiladi. Shahar internet manzili boʻyicha taxminan aniqlanadi.</p>
- </div>
 
  <!-- ===== Yozuvlar (eng pastda) ===== -->
  <div class="card" style="margin-top:14px">
@@ -195,7 +165,6 @@ tfoot td{font-weight:700;border-bottom:0;padding-top:12px}
     <button class="ghost" id="csv">⇩ Excel (CSV)</button>
    </div>
   </div>
-  <div class="grid g6" id="msum" style="margin-bottom:6px"></div>
   <div class="scroll"><table>
    <thead><tr><th class="l">Toifa</th><th>Miqdor</th><th>Summa</th><th class="l">Izoh</th><th style="width:80px"></th></tr></thead>
    <tbody id="rows"></tbody>
@@ -272,7 +241,7 @@ document.querySelectorAll('.typeseg button').forEach(b=>b.onclick=()=>setType(b.
 F.cat.onchange=unit;
 // Summa qoʻlda oʻzgartirilsa, narx shunga moslanadi
 F.amt.addEventListener('input',()=>{const q=num(F.qty),a=num(F.amt);if(q>0&&a>0)setNum(F.price,a/q);showCalc()});
-F.date.onchange=()=>{if(!editId)setPer();if(F.date.value){if(F.date.value.slice(0,7)!==$('vmonth').value){$('vmonth').value=F.date.value.slice(0,7);loadMonth()}else daySum()}};
+F.date.onchange=()=>{if(!editId)setPer();if(F.date.value){if(F.date.value.slice(0,7)!==$('vmonth').value){$('vmonth').value=F.date.value.slice(0,7);loadMonth()}}};
 
 function resetForm(keep){
  editId=null;$('eform').classList.remove('editing');$('ftitle').textContent='Yangi yozuv';$('fsave').textContent='Qoʻshish';$('fcancel').hidden=true;
@@ -305,7 +274,7 @@ function edit(id){
  setNum(F.qty,e.qty);setNum(F.amt,e.amount);F.price.value=e.qty?fq(e.amount/e.qty):'';F.note.value=e.note||'';$('fbuyer').value=e.contact||'';$('fcash').value=e.cash||'';
  showCalc();
  $('eform').classList.add('editing');$('ftitle').textContent='Yozuvni tahrirlash';$('fsave').textContent='Saqlash';$('fcancel').hidden=false;
- daySum();$('eform').scrollIntoView({behavior:'smooth',block:'start'});F.amt.focus({preventScroll:true});
+ $('eform').scrollIntoView({behavior:'smooth',block:'start'});F.amt.focus({preventScroll:true});
 }
 async function del(id){
  const e=list.find(x=>x.id===id);if(!e)return;
@@ -317,28 +286,10 @@ async function del(id){
  toast('Oʻchirildi');loadMonth();loadKassa();
 }
 
-function daySum(){
- const d=F.date.value||today,dl=list.filter(e=>e.date===d),i=sumBy(dl,'in'),o=sumBy(dl,'out');
- $('dtitle').textContent='Kun yakuni · '+dayLabel(d)+(d===today?' (bugun)':'');
- $('din').textContent=money(i);$('dout').textContent=money(o);
- $('dnet').textContent=money(i-o);$('dnet').className=i-o<0?'neg':'pos';
- $('dcount').textContent=dl.length?dl.length+' ta yozuv':'Bu kunga hali yozuv kiritilmagan';
-}
-const shiftDay=n=>{F.date.value=addDays(F.date.value||today,n);F.date.onchange()};
-$('dprev').onclick=()=>shiftDay(-1);$('dnext').onclick=()=>shiftDay(1);
-$('dtoday').onclick=()=>{F.date.value=today;F.date.onchange()};
 
 function render(){
- const i=sumBy(list,'in'),o=sumBy(list,'out'),days=new Set(list.map(e=>e.date)).size;
- const [y,m]=$('vmonth').value.split('-').map(Number);
- $('msum').innerHTML=[
-  ['<i class="dot d-in"></i>Oylik kirim',money(i),''],
-  ['<i class="dot d-out"></i>Oylik chiqim',money(o),''],
-  ['Sof natija',`<span class="${i-o<0?'neg':'pos'}">${money(i-o)}</span>`,MO[m-1]+' '+y],
-  ['Yozuvlar',list.length+' ta',days+' kun boʻyicha']
- ].map(([l,v,n])=>`<div class="k"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
  const rows=list.filter(e=>!vfilter||e.type===vfilter);
- if(!rows.length){$('rows').innerHTML=`<tr><td colspan="5" class="empty">${list.length?'Filtrga mos yozuv yoʻq':'Bu oyda hali yozuv yoʻq. Yuqoridagi formadan qoʻshing.'}</td></tr>`;return}
+ if(!rows.length){$('rows').innerHTML=`<tr><td colspan="5" class="empty">${list.length?'Filtrga mos yozuv yoʻq':'Bu oyda yozuv yoʻq'}</td></tr>`;return}
  let h='',cur='';
  for(const e of rows){
   if(e.date!==cur){
@@ -361,7 +312,7 @@ async function loadMonth(){
  const last=new Date(y,mo,0).getDate();
  try{list=await getEntries(m+'-01',m+'-'+pad(last))}
  catch(e){list=[];$('rows').innerHTML=`<tr><td colspan="5" class="empty neg">${esc(e.message)}</td></tr>`;return}
- render();daySum();
+ render();
 }
 $('vmonth').onchange=loadMonth;
 document.querySelectorAll('#vtype button').forEach(b=>b.onclick=()=>{
@@ -438,7 +389,7 @@ let ctEdit=null,ctKind='supplier';
 const itemNm=id=>((SCFG&&SCFG.items.find(i=>i.id===id))||{}).name||id;
 function renderCts(){
  const C=[...CTS.contacts].sort((a,b)=>a.kind.localeCompare(b.kind)*-1||a.name.localeCompare(b.name));
- $('ctRows').innerHTML=C.map(c=>`<tr><td class="l"><b>${esc(c.name)}</b></td><td class="l">${c.kind==='supplier'?'yetkazuvchi':'xaridor'}</td><td class="l">${esc(c.phone||'')}</td><td class="l wrap">${esc([c.note,c.kind==='supplier'?(c.items||[]).map(itemNm).join(', '):(c.wd||[]).length?[1,2,3,4,5,6,0].filter(d=>c.wd.includes(d)).map(d=>WD[d]).join(', '):c.days?'haftada '+c.days+' kunlik':''].filter(Boolean).join(' · '))}</td><td>${c.open?fmt(c.open):'—'}<span style="display:block;font-size:11px;color:var(--mut)">${dayLabel(c.openDate)}</span></td><td><button type="button" class="ico" data-cte="${c.id}" title="Tahrirlash" aria-label="Tahrirlash">✎</button></td></tr>`).join('');
+ $('ctRows').innerHTML=C.map(c=>`<tr><td class="l"><b>${esc(c.name)}</b></td><td class="l">${c.kind==='supplier'?'yetkazuvchi':'xaridor'}</td><td><button type="button" class="ico" data-cte="${c.id}" title="Tahrirlash" aria-label="Tahrirlash">✎</button></td></tr>`).join('');
 }
 function ctOpenForm(c,k){
  ctEdit=c?c.id:null;ctKind=c?c.kind:k;const S=ctKind==='supplier';
@@ -471,10 +422,6 @@ let KS=null;
 async function loadKassa(){
  try{
   KS=await fetch('/api/kassa',{cache:'no-store'}).then(r=>r.json());
-  const en=KS.cfg.openDate<=today?await getEntries(KS.cfg.openDate,today):[];
-  const L=kassaLedger(KS,en,CTS);
-  const T=L.rows.filter(r=>r.date===today),ti=T.reduce((a,r)=>a+Math.max(0,r.amount),0),to=T.reduce((a,r)=>a+Math.max(0,-r.amount),0);
-  $('kTiles').innerHTML=[['Kassada',L.total],['Bugun kirdi',ti],['Bugun chiqdi',to]].map(([l,v],i)=>`<div class="tile${i===0?' hl':''}" style="background:var(--soft);border-radius:10px;padding:11px 13px"><span style="font-size:12px;color:var(--mut)">${l}</span><b style="display:block;font-size:20px;font-variant-numeric:tabular-nums">${fmt(v)}</b></div>`).join('');
  }catch(e){$('kMsg').textContent=e.message;return}
  $('kOpenDate').value=KS.cfg.openDate;
  const o=id=>(KS.cfg.accounts.find(a=>a.id===id)||{}).open||0;
@@ -500,34 +447,12 @@ $('kCfgForm').onsubmit=async ev=>{
  catch(e){$('kCfgMsg').textContent=e.message}
 };
 
-/* ---------- Dashboardga kirishlar ---------- */
-let VIS=[];
-async function loadVisits(){
- try{const r=await fetch('/api/visits',{cache:'no-store'});if(!r.ok)throw new Error(r.status);VIS=await r.json()}
- catch(e){$('vrows').innerHTML='<tr><td colspan="3" class="empty neg">Yuklab boʻlmadi</td></tr>';return}
- showVisits();
-}
-function showVisits(){
- // Faqat oxirgi 3 kun (bugun, kecha, oʻtgan kun) kirishlari
- const t=today,w=addDays(today,-2),day=v=>iso(new Date(v.ts));
- const L=($('vmine').checked?VIS:VIS.filter(v=>!v.admin)).filter(v=>day(v)>=w);
- const k=(l,v)=>`<div class="card k"><div class="l">${l}</div><div class="v">${v}</div></div>`;
- $('vsum').innerHTML=k('Bugun',fmt(L.filter(v=>day(v)===t).length))+k('Oxirgi 3 kun',fmt(L.length))
-  +k('Oxirgi kirish',L[0]?(day(L[0])===t?'bugun':dayLabel(day(L[0])))+', '+hm(L[0].ts):'—');
- $('vrows').innerHTML=L.length?L.map(v=>{
-  const dev=[v.dev,v.os,v.br].filter(Boolean).join(' · ');
-  const place=[v.city,v.country&&v.country!=='UZ'?v.country:''].filter(Boolean).join(', ')||'—';
-  return `<tr><td class="l">${dayLabel(day(v))}, ${hm(v.ts)}</td><td class="l">${esc(dev)}${v.admin?' <span class="meta">(siz)</span>':''}</td><td class="l">${esc(place)}</td></tr>`;
- }).join(''):'<tr><td colspan="3" class="empty">Oxirgi 3 kunda kirish yoʻq</td></tr>';
-}
-$('vmine').onchange=showVisits;
 
 /* ---------- Kirish ---------- */
 function show(){
  $('login').hidden=true;$('panel').hidden=false;$('out').hidden=false;
  resetForm();$('vmonth').value=today.slice(0,7);loadMonth();loadMoney();
  $('epDate').value=$('payDate').value=$('kDate').value=today;
- loadVisits();
 }
 async function init(){
  let a=false;try{a=(await (await fetch('/api/me',{cache:'no-store'})).json()).admin}catch(e){}
