@@ -202,7 +202,9 @@ app.post('/api/wlogin', (req, res) => {
   tries.set(req.ip, { n: t.n + 1, t: Date.now() });
   res.status(401).json({ error: 'Parol notoʻgʻri' });
 });
-app.post('/api/wlogout', (req, res) => { setCookie(req, res, '', 0, 'fw'); res.json({ ok: true }); });
+// Yigʻim / yem sahifasidagi «Chiqish» — admin kirishi ham oʻchadi (aks holda admin brauzerida sahifa yana parolsiz ochilardi)
+const clearCookies = (req, res, ...names) => res.setHeader('Set-Cookie', names.map(n => `${n}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` + (req.secure ? '; Secure' : '')));
+app.post('/api/wlogout', (req, res) => { clearCookies(req, res, 'fw', 'fa'); res.json({ ok: true }); });
 app.get('/api/wme', (req, res) => { const admin = okToken(getCookie(req, 'fa')); res.json({ ok: okWorker(getCookie(req, 'fw')) || admin, admin }); });
 // Yem chiqaruvchilar: faqat parol, sessiya 60 kun
 app.post('/api/ylogin', (req, res) => {
@@ -216,7 +218,7 @@ app.post('/api/ylogin', (req, res) => {
   tries.set(req.ip, { n: t.n + 1, t: Date.now() });
   res.status(401).json({ error: 'Parol notoʻgʻri' });
 });
-app.post('/api/ylogout', (req, res) => { setCookie(req, res, '', 0, 'fy'); res.json({ ok: true }); });
+app.post('/api/ylogout', (req, res) => { clearCookies(req, res, 'fy', 'fa'); res.json({ ok: true }); });
 app.get('/api/yme', (req, res) => res.json({ ok: okYem(getCookie(req, 'fy')) || isAdmin(req), admin: isAdmin(req) }));
 app.get('/api/me', (req, res) => res.json({ admin: okToken(getCookie(req, 'fa')) }));
 
