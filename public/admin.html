@@ -385,7 +385,7 @@ async function aapi(url,method,body){
  if(!r.ok)throw new Error(j.error||'Server javob bermadi ('+r.status+')');
  return j;
 }
-[$('epPrice'),$('payAmt'),$('ctOpen'),$('ctDays')].forEach(numInput);
+[$('epPrice'),$('payAmt'),$('ctOpen')].forEach(numInput);
 async function loadMoney(){
  try{
   const [c,s,st]=await Promise.all([fetch('/api/contacts',{cache:'no-store'}).then(r=>r.json()),fetch('/api/sales?from='+today+'&to='+today,{cache:'no-store'}).then(r=>r.json()),fetch('/api/stock',{cache:'no-store'}).then(r=>r.json()).catch(()=>null)]);
