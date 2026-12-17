@@ -97,13 +97,12 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .lsale .ls .t{background:var(--gbg)}
 /* Yem ombori qisqacha */
 .omh{font-size:14px;font-weight:700;margin:0}
-#omTiles,#omCost{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media (max-width:600px){#omTiles,#omCost{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#omTiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:600px){#omTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #omCard .tile i{display:block;font-style:normal;font-size:12px;color:var(--mut);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #omCard h3{font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}
 #omCard h3 small{text-transform:none;letter-spacing:0;font-weight:500;margin-left:6px}
 #omCard .lnote{margin:0 0 4px}
-#omComp table{font-size:14px}
 .omgo{margin-top:16px}
 a.tile{text-decoration:none;color:inherit;display:block}
 a.tile:hover{background:var(--line)}
@@ -224,7 +223,7 @@ tfoot td{font-weight:700;border-bottom:0}
 
 <section class="card" id="omCard" style="margin-bottom:14px" hidden>
  <div class="ch">
-  <h2>Yem chiqimi</h2>
+  <h2>3-sex: yem chiqimi</h2>
   <div class="daypick">
    <button class="ghost" id="omPrev" aria-label="Oldingi kun">‹</button>
    <select id="omDay" aria-label="Kunni tanlash"></select>
@@ -233,9 +232,8 @@ tfoot td{font-weight:700;border-bottom:0}
  </div>
  <div class="tiles" id="omTiles"></div>
  <p class="lnote" id="omNote" hidden></p>
- <h3>Yem tannarxi, 1 kg</h3>
- <div class="tiles" id="omCost" style="margin-bottom:0"></div>
- <div class="grid g2" id="omComp"></div>
+ <h3 id="omH">Yem tarkibi</h3>
+ <div id="omComp"></div>
  <a class="btn omgo" href="/ombor">Yem omboriga oʻtish →</a>
 </section>
 
@@ -484,7 +482,7 @@ function omborInit(){
  if(!ST||!ST.cfg){$('omCard').hidden=true;return}
  const today=iso(new Date()),cur=OD[oi];
  // Chiqim kiritilgan kunlar (eskidan yangiga)
- OD=[...new Set((ST.outs||[]).map(o=>o.date).filter(d=>d<=today))].sort();
+ OD=[...new Set((ST.outs||[]).filter(o=>o.grp==='tovuq').map(o=>o.date).filter(d=>d<=today))].sort();
  $('omCard').querySelector('.daypick').hidden=!OD.length;
  $('omDay').innerHTML=OD.map((d,i)=>`<option value="${i}">${d===today?'Bugun':dayLabel(d)}</option>`).reverse().join('');
  const keep=OD.indexOf(cur);
@@ -495,30 +493,22 @@ function omShow(i){
  oi=i;const today=iso(new Date()),cfg=ST.cfg,od=OD[i],outs=ST.outs||[];
  if(od){$('omDay').value=i;$('omPrev').disabled=i<=0;$('omNext').disabled=i>=OD.length-1}
  const dw=d=>d===today?'Bugun':d===addDays(today,-1)?'Kecha':dayLabel(d);
- // Tovuqlar — tanlangan kun; joʻja yemi har kuni chiqarilmaydi, shuning uchun shu kungacha boʻlgan oxirgi chiqim
  const T=od&&outs.find(o=>o.date===od&&o.grp==='tovuq');
- const J=od&&outs.filter(o=>o.grp==='joja'&&o.date<=od).sort((a,b)=>b.date.localeCompare(a.date))[0];
- const Jd=J&&J.date===od?J:null,tk=(T?outKg(T):0)+(Jd?outKg(Jd):0),ts=(T?outSum(T,cfg):0)+(Jd?outSum(Jd,cfg):0);
- const kgv=o=>fmt(outKg(o))+'<small>kg</small>',sub=t=>`<i>${t}</i>`;
- $('omTiles').innerHTML=!od?tile('Chiqarilgan yem','<small style="margin:0">kiritilmagan</small>','wide'):
-  tile(dw(od)+' chiqarildi',fmt(tk)+'<small>kg</small>'+sub('qiymati '+money(ts)))+
-  tile('3-sex tovuqlarga',T?kgv(T)+sub('qiymati '+money(outSum(T,cfg))):'<small style="margin:0">kiritilmagan</small>')+
-  tile('1-sex joʻjalarga',Jd?kgv(Jd)+sub('qiymati '+money(outSum(Jd,cfg))):'—'+sub(J?'oxirgi: '+dayLabel(J.date)+', '+fmt(outKg(J))+' kg':'chiqarilmagan'))+
-  tile('Jami qiymati',short(ts)+'<small>soʻm</small>','hl');
+ const sub=t=>`<i>${t}</i>`,sm=v=>v?fmt(v)+'<small>soʻm</small>':'—';
+ // Tannarx: shu kuni chiqarilgan yem (partiya narxlarida) ÷ kg; oʻrtacha — oxirgi 30 kun
+ const avg=X=>{const k=X.reduce((a,o)=>a+outKg(o),0);return k?X.reduce((a,o)=>a+outSum(o,cfg),0)/k:0};
+ const T30=od?outs.filter(o=>o.grp==='tovuq'&&o.date<=od&&o.date>addDays(od,-30)):[];
+ $('omTiles').innerHTML=!T?tile('Chiqarilgan yem','<small style="margin:0">kiritilmagan</small>','wide'):
+  tile(dw(od)+' chiqarildi',fmt(outKg(T))+'<small>kg</small>')+tile('Qiymati',short(outSum(T,cfg))+'<small>soʻm</small>')+
+  tile('1 kg tannarxi · '+dw(od).toLowerCase(),sm(avg([T])),'hl')+tile('1 kg tannarxi · oʻrtacha',sm(avg(T30))+sub('oxirgi '+T30.length+' kun'));
  $('omNote').hidden=!(od&&i===OD.length-1&&od!==today);
  $('omNote').textContent='Bugungi yem chiqimi hali kiritilmagan';
- // Tannarx: shu kuni chiqarilgan yem (kg × ombordagi narx ÷ kg) va oʻrtacha — tovuqlar oxirgi 30 kun, joʻja butun partiya davomida
- const avg=X=>{const k=X.reduce((a,o)=>a+outKg(o),0);return k?X.reduce((a,o)=>a+outSum(o,cfg),0)/k:0};
- const sm=v=>v?fmt(v)+'<small>soʻm</small>':'—';
- const T30=od?outs.filter(o=>o.grp==='tovuq'&&o.date<=od&&o.date>addDays(od,-30)):[],JA=od?outs.filter(o=>o.grp==='joja'&&o.date<=od):[];
- $('omCost').innerHTML=tile('Tovuq yemi · '+(T?dw(od).toLowerCase():'—'),sm(T&&avg([T])),'hl')+tile('Tovuq yemi · oʻrtacha',sm(avg(T30))+sub(T30.length?'oxirgi '+T30.length+' kun':''))+
-  tile('Joʻja yemi · '+(J?dw(J.date).toLowerCase():'—'),sm(J&&avg([J])),'hl')+tile('Joʻja yemi · oʻrtacha',sm(avg(JA))+sub(JA.length?JA.length+' ta chiqim':''));
- const comp=(t,o)=>{if(!o)return `<div><h3>${t}</h3><p class="empty">Chiqarilmagan</p></div>`;
-  const k=outKg(o),v=outSum(o,cfg);
-  return `<div><h3>${t}<small>${dw(o.date)}</small></h3><div class="scroll"><table><thead><tr><th class="l">Mahsulot</th><th>kg</th><th>Narxi</th><th>Summa</th></tr></thead><tbody>`+
-   stockItems(cfg).filter(x=>o.items[x.id]).map(x=>{const v=outItemSum(o,x.id,cfg);return `<tr><td class="l">${esc(x.name)}</td><td>${fq(o.items[x.id])}</td><td>${fmt(v/o.items[x.id])}</td><td>${fmt(v)}</td></tr>`}).join('')+
-   `</tbody><tfoot><tr><td class="l">Jami</td><td>${fmt(k)}</td><td>${k?fmt(v/k):''}</td><td>${fmt(v)}</td></tr></tfoot></table></div></div>`};
- $('omComp').innerHTML=comp('3-sex tovuqlarga',T)+comp('1-sex joʻjalarga',J);
+ $('omH').hidden=!T;
+ if(!T){$('omComp').innerHTML='';return}
+ const k=outKg(T),v=outSum(T,cfg);
+ $('omComp').innerHTML=`<div class="scroll"><table><thead><tr><th class="l">Mahsulot</th><th>kg</th><th>Narxi</th><th>Summa</th></tr></thead><tbody>`+
+  stockItems(cfg).filter(x=>T.items[x.id]).map(x=>{const s=outItemSum(T,x.id,cfg);return `<tr><td class="l">${esc(x.name)}</td><td>${fq(T.items[x.id])}</td><td>${fmt(s/T.items[x.id])}</td><td>${fmt(s)}</td></tr>`}).join('')+
+  `</tbody><tfoot><tr><td class="l">Jami</td><td>${fmt(k)}</td><td>${k?fmt(v/k):''}</td><td>${fmt(v)}</td></tr></tfoot></table></div>`;
 }
 $('omDay').onchange=()=>omShow(+$('omDay').value);
 $('omPrev').onclick=()=>oi>0&&omShow(oi-1);
