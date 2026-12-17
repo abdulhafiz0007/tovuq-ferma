@@ -121,8 +121,8 @@ function catOpen(c){
   const A=L.filter(e=>e.auto==='ombor'),M=L.filter(e=>!e.auto);
   for(const e of A){
    b+=lsec(dayLabel(e.date)+' · ombordan',fmt(e.qty)+' kg · '+fmt(e.amount)+' soʻm');
-   const I=(e.items||[]).slice().sort((x,y)=>y.kg*y.price-x.kg*x.price);
-   b+=I.filter(i=>!i.x).map(i=>lrow(esc(i.name),fq(i.kg)+' kg × '+fmt(i.price)+' soʻm',fmt(i.kg*i.price)+' soʻm')).join('');
+   const I=(e.items||[]).map(i=>({...i,sum:i.sum!=null?i.sum:i.kg*i.price})).sort((x,y)=>y.sum-x.sum);
+   b+=I.filter(i=>!i.x).map(i=>lrow(esc(i.name),fq(i.kg)+' kg × '+fmt(i.price)+' soʻm',fmt(i.sum)+' soʻm')).join('');
    b+=I.filter(i=>i.x).map(i=>lrow(esc(i.name),fq(i.kg)+' kg · «Sotib olingan»da hisoblangan','—')).join('');
   }
   if(M.length)b+=lsec('Sotib olingan',fmt(M.reduce((a,e)=>a+e.amount,0))+' soʻm')+M.map(e=>lrow(dayLabel(e.date),esc(e.name)+(e.qty?' · '+fq(e.qty)+' kg':''),fmt(e.amount)+' soʻm')).join('');

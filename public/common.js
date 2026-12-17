@@ -227,7 +227,9 @@ const stockItems = cfg => { const r = i => i.kg > 0 || i.jkg > 0; return [...cfg
 const inPrice = (r, cfg) => r.price != null ? r.price : (cfg.items.find(i => i.id === r.item) || {}).price || 0;
 const inSum = (r, cfg) => r.kg * inPrice(r, cfg);
 const outKg = o => Object.values(o.items).reduce((a, b) => a + b, 0);
-const outSum = (o, cfg) => Object.entries(o.items).reduce((a, [k, v]) => a + v * ((cfg.items.find(i => i.id === k) || {}).price || 0), 0);
+// Chiqim summasi — server partiyalar boʻyicha hisoblagan (o.cost, birinchi kelgan — birinchi ishlatiladi); boʻlmasa ombordagi narx
+const outItemSum = (o, k, cfg) => o.cost && o.cost[k] != null ? o.cost[k] : (o.items[k] || 0) * ((cfg.items.find(i => i.id === k) || {}).price || 0);
+const outSum = (o, cfg) => Object.keys(o.items).reduce((a, k) => a + outItemSum(o, k, cfg), 0);
 // Ombor qoldigʻi: oxirgi ombor sanogʻi (shu kuni kechqurun) + keyin kelgan − keyin chiqarilgan (ishchilar kiritgan kunlik chiqim).
 // Sanoq boʻlmasa — boshlangʻich qoldiq (start kuni ertalab). Kuniga — oxirgi 7 kunda chiqim kiritilgan kunlar oʻrtachasi.
 function stockNow(st, today) {

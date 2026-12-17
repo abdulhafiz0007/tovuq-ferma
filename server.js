@@ -650,16 +650,53 @@ async function getStock() {
     if (!j && (await redis(['SET', 'ferma:stockcfg:jrcp', '1', 'NX'])) === 'OK') {
       cfg = addJojaRcp(cfg); await redis(['SET', 'ferma:stockcfg', JSON.stringify(cfg)]);
     }
-    const st = { cfg, recs: vals(h), counts: vals(k), outs: vals(o) };
+    const st = fifoCost({ cfg, recs: vals(h), counts: vals(k), outs: vals(o) });
     // Bir marta: avtomatik «Yem» yozuvi paydo boʻlishidan oldin kiritilgan tovuq chiqimlari ham kirim-chiqimga tushadi
     if ((await redis(['SET', 'ferma:yemsync', '1', 'NX'])) === 'OK')
       for (const x of st.outs) if (x.grp === 'tovuq') await syncYemSafe(x.date, st);
+    // Bir marta (2026-12-17): «Yem» yozuvlari partiya narxlari boʻyicha qayta hisoblanadi
+    if ((await redis(['SET', 'ferma:yemfifo', '1', 'NX'])) === 'OK') await syncYemFrom(cfg.start, null, st);
     return st;
   }
   const d = readSF();
   if (!d.jrcp) { d.cfg = addJojaRcp(d.cfg || DEFAULT_STOCK); d.jrcp = 1; writeSF(d); }
-  return { cfg: d.cfg || DEFAULT_STOCK, recs: Object.values(d.recs || {}), counts: Object.values(d.counts || {}), outs: Object.values(d.outs || {}) };
+  return fifoCost({ cfg: d.cfg || DEFAULT_STOCK, recs: Object.values(d.recs || {}), counts: Object.values(d.counts || {}), outs: Object.values(d.outs || {}) });
 }
+// Chiqim tannarxi partiyalar boʻyicha (2026-12-17 foydalanuvchi: soya avval 10 800, keyin Eldordan 9 900 dan kelgan —
+// tannarx shu ishlatilayotgan partiya narxida chiqsin). Har mahsulot uchun navbat: birinchi kelgan — birinchi ishlatiladi.
+// Kun tartibi: kelgan → chiqarilgan → ombor sanogʻi (kechqurun). Sanoq navbatni toʻgʻrilaydi: kam boʻlsa eng eskisidan
+// olib tashlanadi, koʻp boʻlsa farq eng oldiga qoʻyiladi. Narxi yozilmagan partiya — ombordagi narx; navbat boʻsh
+// boʻlsa — oxirgi maʼlum narx. Natija: har chiqimga o.cost = {mahsulot: soʻm}.
+function fifoCost(st) {
+  const cfg = st.cfg, s0 = shiftDate(cfg.start, -1), E = 1e-9;
+  const cp = id => (cfg.items.find(i => i.id === id) || {}).price || 0;
+  const byTs = (a, b) => (a.ts || 0) - (b.ts || 0);
+  for (const o of st.outs) o.cost = {};
+  const outs = st.outs.filter(o => o.date > s0);
+  for (const { id } of cfg.items) {
+    const open = (cfg.open || {})[id];
+    let Q = open ? [{ kg: open, p: cp(id) }] : [], last = cp(id);
+    const R = st.recs.filter(r => r.item === id && r.date > s0), C = st.counts.filter(c => c.date >= s0 && id in c.items), O = outs.filter(o => o.items[id]);
+    const days = [...new Set([...R, ...C, ...O].map(x => x.date))].sort();
+    for (const d of days) {
+      for (const r of R.filter(r => r.date === d).sort(byTs)) { const p = r.price != null ? r.price : cp(id); Q.push({ kg: r.kg, p }); last = p; }
+      for (const o of O.filter(o => o.date === d).sort(byTs)) {
+        let need = o.items[id], sum = 0;
+        while (need > E && Q.length) { const l = Q[0], t = Math.min(l.kg, need); sum += t * l.p; l.kg -= t; need -= t; last = l.p; if (l.kg <= E) Q.shift(); }
+        o.cost[id] = Math.round(sum + Math.max(0, need) * last);
+      }
+      const c = C.find(c => c.date === d);
+      if (c) {
+        const have = Q.reduce((a, l) => a + l.kg, 0), want = c.items[id];
+        if (want > have + E) Q.unshift({ kg: want - have, p: Q.length ? Q[0].p : last });
+        else { let drop = have - want; while (drop > E && Q.length) { const l = Q[0], t = Math.min(l.kg, drop); l.kg -= t; drop -= t; if (l.kg <= E) Q.shift(); } }
+      }
+    }
+  }
+  for (const o of st.outs) for (const [k, v] of Object.entries(o.items)) if (!(k in o.cost)) o.cost[k] = Math.round(v * cp(k));
+  return st;
+}
+const outCost = o => Object.values(o.cost || {}).reduce((a, b) => a + b, 0);
 // Kunlik yem chiqimi: kuniga har guruh (tovuq / joʻja) uchun bitta yozuv, kaliti "sana.guruh"
 const OUT_GRPS = ['tovuq', 'joja'];
 async function putStockOut(r) {
@@ -670,15 +707,14 @@ async function putStockOut(r) {
 // Tovuqlarga chiqarilgan yem kirim-chiqim yozuvlariga (admin panel) avtomatik «Yem» chiqimi boʻlib tushadi:
 // miqdor = jami kg, summa = kg × ombordagi narx. Shu kunga qoʻlda yozilgan «Yem» boʻlsa — oʻsha yozuv yangilanadi
 // (ikki marta hisoblanmasin). Joʻja yemi fermaning kirim-chiqimiga qoʻshilmaydi (joʻja hisobi alohida).
-async function syncYem(date, st) {
+async function syncYem(date, st, ents) {
   st = st || await getStock();
   const o = st.outs.find(x => x.date === date && x.grp === 'tovuq');
-  const day = (await getEntries([date.slice(0, 7)])).filter(e => e.date === date && e.type === 'out' && e.cat === 'yem');
+  const day = (ents || await getEntries([date.slice(0, 7)])).filter(e => e.date === date && e.type === 'out' && e.cat === 'yem');
   const auto = day.filter(e => e.auto === 'yem');
   if (!o) { for (const e of auto) await delEntry(e.id); return; }
-  const price = id => (st.cfg.items.find(i => i.id === id) || {}).price || 0;
   const qty = Math.round(Object.values(o.items).reduce((a, b) => a + b, 0) * 100) / 100;
-  const amount = Math.round(Object.entries(o.items).reduce((a, [k, v]) => a + v * price(k), 0));
+  const amount = Math.round(outCost(o));
   const keep = auto[0] || day[0];
   for (const e of auto) if (e !== keep) await delEntry(e.id);
   if (keep && keep.auto === 'yem' && keep.qty === qty && keep.amount === amount) return;
@@ -686,6 +722,16 @@ async function syncYem(date, st) {
     id: keep ? keep.id : newId(date), ts: Date.now() });
 }
 const syncYemSafe = async (date, st) => { try { await syncYem(date, st); } catch (e) { console.error('syncYem', date, e.message); } };
+// Partiya narxi, kelgan yem, sanoq yoki chiqim oʻzgarsa, keyingi kunlarning tannarxi ham oʻzgaradi — shu kundan boshlab
+// barcha tovuq chiqimlarining «Yem» yozuvi yangilanadi (oʻzgarmaganlari tegilmaydi). date — oʻchirilgan chiqim kuni ham.
+async function syncYemFrom(from, date, st) {
+  try {
+    st = st || await getStock();
+    const D = [...new Set([...st.outs.filter(o => o.grp === 'tovuq' && o.date >= from).map(o => o.date), ...(date ? [date] : [])])].sort();
+    const M = [...new Set(D.map(d => d.slice(0, 7)))], ents = await getEntries(M);
+    for (const d of D) await syncYem(d, st, ents);
+  } catch (e) { console.error('syncYemFrom', from, e.message); }
+}
 async function delStockOut(date, grp) {
   const k = date + '.' + grp;
   if (R_URL && R_TOKEN) return (await redis(['HDEL', 'ferma:stockout', k])) > 0;
@@ -756,7 +802,7 @@ app.get('/api/stock', async (req, res) => {
 app.put('/api/stock/cfg', auth, async (req, res) => {
   const cfg = cleanStockCfg(req.body);
   if (typeof cfg === 'string') return res.status(400).json({ error: cfg });
-  try { await putStockCfg(cfg); res.json(cfg); }
+  try { await putStockCfg(cfg); await syncYemFrom(cfg.start); res.json(cfg); }
   catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
 // Omborga kelgan xomashyo: {date, item, kg, note?}
@@ -780,6 +826,7 @@ app.post('/api/stock/in', auth, async (req, res) => {
     if (supplier && !CID_RE.test(supplier)) return res.status(400).json({ error: 'Yetkazuvchi notoʻgʻri' });
     const r = { id: newId(b.date), date: b.date, item: b.item, kg: Math.round(kg * 100) / 100, ...(price != null ? { price } : {}), ...(supplier ? { supplier } : {}), note: String(b.note || '').trim().slice(0, 200), ts: Date.now() };
     await putStockIn(r);
+    await syncYemFrom(r.date);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
@@ -798,12 +845,13 @@ app.put('/api/stock/in/:id', auth, async (req, res) => {
     if ('price' in b) { delete r.price; if (price != null) r.price = price; }
     if ('supplier' in b) { delete r.supplier; if (supplier) r.supplier = supplier; }
     await putStockIn(r);
+    await syncYemFrom(r.date);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
 app.delete('/api/stock/in/:id', auth, async (req, res) => {
   if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'ID notoʻgʻri' });
-  try { res.json({ ok: await delStockIn(req.params.id) }); }
+  try { const ok = await delStockIn(req.params.id); await syncYemFrom('2000-01-01'); res.json({ ok }); }
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
@@ -822,12 +870,13 @@ app.put('/api/stock/count/:date', auth, async (req, res) => {
     if (!Object.keys(items).length) return res.status(400).json({ error: 'Hech boʻlmasa bitta mahsulot qoldigʻini kiriting' });
     const r = { date, items, ts: Date.now() };
     await putStockCount(r);
+    await syncYemFrom(date);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
 app.delete('/api/stock/count/:date', auth, async (req, res) => {
   if (!validDate(req.params.date)) return res.status(400).json({ error: 'Sana notoʻgʻri' });
-  try { res.json({ ok: await delStockCount(req.params.date) }); }
+  try { const ok = await delStockCount(req.params.date); await syncYemFrom(req.params.date); res.json({ ok }); }
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
@@ -848,7 +897,7 @@ app.put('/api/stock/out/:date/:grp', authY, async (req, res) => {
     if (!Object.keys(items).length) return res.status(400).json({ error: 'Hech boʻlmasa bitta mahsulot miqdorini kiriting' });
     const r = { date, grp, items, note: String(b.note || '').trim().slice(0, 200), by: isAdmin(req) ? 'admin' : 'ishchi', ts: Date.now() };
     await putStockOut(r);
-    if (grp === 'tovuq') await syncYemSafe(date);
+    await syncYemFrom(date, grp === 'tovuq' ? date : null);
     res.json(r);
   } catch (e) { res.status(500).json({ error: 'Saqlab boʻlmadi' }); }
 });
@@ -856,7 +905,7 @@ app.delete('/api/stock/out/:date/:grp', authY, async (req, res) => {
   const { date, grp } = req.params;
   if (!validDate(date) || !OUT_GRPS.includes(grp)) return res.status(400).json({ error: 'Sana yoki guruh notoʻgʻri' });
   if (!yemDateOk(req, date)) return res.status(400).json({ error: OLD_MSG });
-  try { const ok = await delStockOut(date, grp); if (grp === 'tovuq') await syncYemSafe(date); res.json({ ok }); }
+  try { const ok = await delStockOut(date, grp); await syncYemFrom(date, grp === 'tovuq' ? date : null); res.json({ ok }); }
   catch (e) { res.status(500).json({ error: 'Oʻchirib boʻlmadi' }); }
 });
 
@@ -1259,11 +1308,12 @@ async function jojaYemRows() {
   return st.outs.filter(o => o.grp === 'joja').map(o => {
     const items = Object.entries(o.items).map(([id, kg]) => {
       const it = st.cfg.items.find(i => i.id === id) || { name: id, price: 0 };
-      return { id, name: it.name, kg, price: it.price || 0, ...(JOJA_YEM_SKIP.has(id) ? { x: 1 } : {}) };
+      const sum = (o.cost || {})[id] != null ? o.cost[id] : kg * (it.price || 0);
+      return { id, name: it.name, kg, price: kg ? Math.round(sum / kg) : 0, sum, ...(JOJA_YEM_SKIP.has(id) ? { x: 1 } : {}) };
     });
     const qty = Math.round(items.reduce((a, i) => a + i.kg, 0) * 100) / 100;
     return { id: 'ombor' + o.date.replace(/-/g, ''), date: o.date, cat: 'yem', name: 'Ombordan chiqarilgan yem', qty,
-      amount: Math.round(items.reduce((a, i) => a + (i.x ? 0 : i.kg * i.price), 0)), auto: 'ombor', items, ts: o.ts || 0 };
+      amount: Math.round(items.reduce((a, i) => a + (i.x ? 0 : i.sum), 0)), auto: 'ombor', items, ts: o.ts || 0 };
   });
 }
 app.get('/api/joja', async (req, res) => {
