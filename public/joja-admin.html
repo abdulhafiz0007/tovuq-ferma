@@ -197,7 +197,7 @@ function show(){
  showDead(F_.n);
  $('cnt').textContent=all.length+' ta yozuv';
  $('rows').innerHTML=all.map(e=>`<tr><td class="l">${dayLabel(e.date)}</td><td class="l nm">${esc(e.name)}<small>${esc(jojaCat(e.cat))}</small></td><td>${e.qty?fq(e.qty)+' '+jojaUnit(e.cat):''}</td><td>${fmt(e.amount)}</td>
-  <td><button class="ico" data-ed="${e.id}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-del="${e.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
+  <td>${e.auto?'<a class="ico" href="/ombor/admin" title="Ombordagi chiqimda oʻzgartiriladi">▤</a>':`<button class="ico" data-ed="${e.id}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-del="${e.id}" aria-label="Oʻchirish" title="Oʻchirish">✕</button>`}</td></tr>`).join('')
   ||'<tr><td colspan="5" class="empty">Hali xarajat yoʻq</td></tr>';
  $('rows').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>edit(b.dataset.ed));
  $('rows').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>del(b.dataset.del));

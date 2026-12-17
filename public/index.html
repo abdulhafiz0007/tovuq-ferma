@@ -85,23 +85,6 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .trend .pt{fill:var(--g);stroke:var(--card);stroke-width:2}
 .trend .br{fill:var(--cout)}
 .trend .tip{min-width:150px}
-.trend .ln.thin{stroke-width:1.5;opacity:.45}
-.trend .av{fill:none;stroke:var(--g);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
-.trend .av.d{stroke:var(--r)}
-.trend .br.lt{opacity:.55}
-.trend .lg{display:flex;gap:14px;font-size:12px;color:var(--mut);margin:4px 0 0}
-.trend .lg i{display:inline-block;width:16px;height:0;border-top:2px solid var(--g);vertical-align:middle;margin-right:5px;opacity:.5}
-.trend .lg i.b{border-top-width:3px;opacity:1}
-.trend .lg i.r{border-color:var(--r)}
-.trend .lg i.c{border:0;width:8px;height:10px;background:var(--cout);opacity:.55;border-radius:2px}
-.tsum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
-.tsum>div{background:var(--soft);border-radius:12px;padding:12px 14px;min-width:0}
-.tsum small{display:block;font-size:12px;color:var(--mut)}
-.tsum b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
-.tsum b em{font-style:normal;font-size:13px;font-weight:500;color:var(--mut);margin-left:4px}
-.tsum span{display:inline-block;margin-top:4px;font-size:13px;font-weight:600;padding:2px 8px;border-radius:20px;background:var(--card);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.tsum span.up{color:var(--g)}.tsum span.dn{color:var(--r)}
-@media (max-width:600px){.tsum b{font-size:19px}.tsum span{font-size:12px;padding:2px 6px}.tsum>div{padding:10px 12px}}
 
 /* Oylik hisobot */
 #repCard{scroll-margin-top:70px}
@@ -114,8 +97,14 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .lsale .ls .t{background:var(--gbg)}
 /* Yem ombori qisqacha */
 .omh{font-size:14px;font-weight:700;margin:0}
-#omTiles{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media (max-width:600px){#omTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#omTiles,#omCost{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:600px){#omTiles,#omCost{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#omCard .tile i{display:block;font-style:normal;font-size:12px;color:var(--mut);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#omCard h3{font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}
+#omCard h3 small{text-transform:none;letter-spacing:0;font-weight:500;margin-left:6px}
+#omCard .lnote{margin:0 0 4px}
+#omComp table{font-size:14px}
+.omgo{margin-top:16px}
 a.tile{text-decoration:none;color:inherit;display:block}
 a.tile:hover{background:var(--line)}
 a.tile .go{margin-left:auto;font-size:15px}
@@ -242,12 +231,12 @@ tfoot td{font-weight:700;border-bottom:0}
    <button class="ghost" id="omNext" aria-label="Keyingi kun">›</button>
   </div>
  </div>
- <p class="lnote" id="omNote" hidden></p>
  <div class="tiles" id="omTiles"></div>
- <div id="omOutD">
-  <div class="scroll"><table><thead><tr><th class="l">Mahsulot</th><th>kg</th><th>Narxi</th><th>Summa, soʻm</th></tr></thead><tbody id="omOutRows"></tbody><tfoot id="omOutFoot"></tfoot></table></div>
- </div>
- <p class="note" style="margin-top:12px"><a href="/ombor">Yem ombori →</a></p>
+ <p class="lnote" id="omNote" hidden></p>
+ <h3>Yem tannarxi, 1 kg</h3>
+ <div class="tiles" id="omCost" style="margin-bottom:0"></div>
+ <div class="grid g2" id="omComp"></div>
+ <a class="btn omgo" href="/ombor">Yem omboriga oʻtish →</a>
 </section>
 
 <section class="card" id="kCard" style="margin-bottom:14px" hidden>
@@ -262,7 +251,6 @@ tfoot td{font-weight:700;border-bottom:0}
 
 <section class="card" id="trendCard" style="margin-bottom:14px">
  <div class="ch"><h2>Oxirgi 30 kun: tuxum berish va oʻlim</h2></div>
- <div class="tsum" id="tSum"></div>
  <div class="grid g2 trend">
   <div><h4>Tuxum berish, %<span id="tPct"></span></h4><div class="chart" id="cPct"></div></div>
   <div><h4>Oʻlgan tovuqlar, bosh/kun<span id="tDead"></span></h4><div class="chart" id="cDead"></div></div>
@@ -471,11 +459,11 @@ function miniChart(box,pts,o){
  if(o.bar){
   const bw=Math.max(2,Math.min(14,cw-3));
   pts.forEach((p,i)=>{if(!p.v)return;const x=cx(i)-bw/2,yy=y(p.v),r=Math.min(4,bw/2,y(0)-yy);
-   s+=`<path class="br${o.avg?' lt':''}" d="M${x},${y(0)}V${yy+r}Q${x},${yy} ${x+r},${yy}H${x+bw-r}Q${x+bw},${yy} ${x+bw},${yy+r}V${y(0)}Z"/>`});
- }else s+=`<path class="ln${o.avg?' thin':''}" d="${path('v')}"/>`;
- // 7 kunlik oʻrtacha — qalin chiziq (kunlik sakrashlar orasidan asosiy yoʻnalish)
- if(o.avg)s+=`<path class="av${o.bar?' d':''}" d="${path('a')}"/>`;
- if(!o.bar){const k=o.avg?'a':'v',li=pts.map(p=>p[k]!=null).lastIndexOf(true);if(li>=0)s+=`<circle class="pt" cx="${cx(li)}" cy="${y(pts[li][k])}" r="4.5"/>`}
+   s+=`<path class="br" d="M${x},${y(0)}V${yy+r}Q${x},${yy} ${x+r},${yy}H${x+bw-r}Q${x+bw},${yy} ${x+bw},${yy+r}V${y(0)}Z"/>`});
+ }else{
+  s+=`<path class="ln" d="${path('v')}"/>`;
+  const li=pts.map(p=>p.v!=null).lastIndexOf(true);if(li>=0)s+=`<circle class="pt" cx="${cx(li)}" cy="${y(pts[li].v)}" r="4.5"/>`;
+ }
  pts.forEach((p,i)=>{s+=`<rect class="hit" data-i="${i}" x="${L+cw*i}" y="${T}" width="${cw}" height="${H-T-B}" rx="3"/>`});
  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label}">${s}</svg><div class="tip" hidden></div>`;
  const tip=box.querySelector('.tip'),svg=box.querySelector('svg');let on=null;
@@ -504,23 +492,33 @@ function omborInit(){
  $('omCard').hidden=false;
 }
 function omShow(i){
- oi=i;const today=iso(new Date()),cfg=ST.cfg,pr=id=>(cfg.items.find(x=>x.id===id)||{}).price||0,od=OD[i];
- const O=od?(ST.outs||[]).filter(o=>o.date===od):[],tk=O.reduce((a,o)=>a+outKg(o),0),ts=O.reduce((a,o)=>a+outSum(o,cfg),0);
- const mk=ym(today),R=(ST.recs||[]).filter(r=>ym(r.date)===mk&&r.date<=today);
- const rkg=R.reduce((a,r)=>a+r.kg,0),rsum=R.reduce((a,r)=>a+inSum(r,cfg),0),est=R.some(r=>r.price==null);
+ oi=i;const today=iso(new Date()),cfg=ST.cfg,pr=id=>(cfg.items.find(x=>x.id===id)||{}).price||0,od=OD[i],outs=ST.outs||[];
  if(od){$('omDay').value=i;$('omPrev').disabled=i<=0;$('omNext').disabled=i>=OD.length-1}
+ const dw=d=>d===today?'Bugun':d===addDays(today,-1)?'Kecha':dayLabel(d);
+ // Tovuqlar — tanlangan kun; joʻja yemi har kuni chiqarilmaydi, shuning uchun shu kungacha boʻlgan oxirgi chiqim
+ const T=od&&outs.find(o=>o.date===od&&o.grp==='tovuq');
+ const J=od&&outs.filter(o=>o.grp==='joja'&&o.date<=od).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const Jd=J&&J.date===od?J:null,tk=(T?outKg(T):0)+(Jd?outKg(Jd):0),ts=(T?outSum(T,cfg):0)+(Jd?outSum(Jd,cfg):0);
+ const kgv=o=>fmt(outKg(o))+'<small>kg</small>',sub=t=>`<i>${t}</i>`;
+ $('omTiles').innerHTML=!od?tile('Chiqarilgan yem','<small style="margin:0">kiritilmagan</small>','wide'):
+  tile(dw(od)+' chiqarildi',fmt(tk)+'<small>kg</small>'+sub('qiymati '+money(ts)))+
+  tile('3-sex tovuqlarga',T?kgv(T)+sub('qiymati '+money(outSum(T,cfg))):'<small style="margin:0">kiritilmagan</small>')+
+  tile('1-sex joʻjalarga',Jd?kgv(Jd)+sub('qiymati '+money(outSum(Jd,cfg))):'—'+sub(J?'oxirgi: '+dayLabel(J.date)+', '+fmt(outKg(J))+' kg':'chiqarilmagan'))+
+  tile('Jami qiymati',short(ts)+'<small>soʻm</small>','hl');
  $('omNote').hidden=!(od&&i===OD.length-1&&od!==today);
- $('omNote').textContent=od?`Bugungi yem chiqimi hali kiritilmagan — oxirgi kiritilgan kun: ${dayFull(od)}`:'';
- const link=(l,v)=>`<a class="tile" href="/ombor#kelgan" title="Omborga kelgan yem — batafsil"><span>${l} <span class="go">→</span></span><b>${v}</b></a>`;
- $('omTiles').innerHTML=
-  tile('Chiqarilgan yem',O.length?fmt(tk)+'<small>kg</small>':'<small style="margin:0">kiritilmagan</small>')+
-  tile('Chiqarilgan yem qiymati',O.length?short(ts)+'<small>soʻm</small>':'—','hl')+
-  link('Shu oy kelgan yem',fmt(rkg)+'<small>kg</small>')+
-  link('Kelgan yem summasi',(est?'~':'')+short(rsum)+'<small>soʻm</small>');
- $('omOutD').hidden=!O.length;
- $('omOutRows').innerHTML=O.map(o=>(O.length>1?`<tr class="grp"><td class="l">${GRP[o.grp]}ga</td><td>${fmt(outKg(o))}</td><td></td><td>${fmt(outSum(o,cfg))}</td></tr>`:'')+
-  stockItems(cfg).filter(x=>o.items[x.id]).map(x=>`<tr><td class="l">${esc(x.name)}</td><td>${fq(o.items[x.id])}</td><td>${fmt(pr(x.id))}</td><td>${fmt(o.items[x.id]*pr(x.id))}</td></tr>`).join('')).join('');
- $('omOutFoot').innerHTML=O.length?`<tr><td class="l">Jami</td><td>${fmt(tk)}</td><td>${tk?fmt(ts/tk)+'<span style="display:block;font-size:11px;font-weight:500;color:var(--mut)">oʻrtacha, 1 kg</span>':''}</td><td>${fmt(ts)}</td></tr>`:'';
+ $('omNote').textContent='Bugungi yem chiqimi hali kiritilmagan';
+ // Tannarx: shu kuni chiqarilgan yem (kg × ombordagi narx ÷ kg) va oʻrtacha — tovuqlar oxirgi 30 kun, joʻja butun partiya davomida
+ const avg=X=>{const k=X.reduce((a,o)=>a+outKg(o),0);return k?X.reduce((a,o)=>a+outSum(o,cfg),0)/k:0};
+ const sm=v=>v?fmt(v)+'<small>soʻm</small>':'—';
+ const T30=od?outs.filter(o=>o.grp==='tovuq'&&o.date<=od&&o.date>addDays(od,-30)):[],JA=od?outs.filter(o=>o.grp==='joja'&&o.date<=od):[];
+ $('omCost').innerHTML=tile('Tovuq yemi · '+(T?dw(od).toLowerCase():'—'),sm(T&&avg([T])),'hl')+tile('Tovuq yemi · oʻrtacha',sm(avg(T30))+sub(T30.length?'oxirgi '+T30.length+' kun':''))+
+  tile('Joʻja yemi · '+(J?dw(J.date).toLowerCase():'—'),sm(J&&avg([J])),'hl')+tile('Joʻja yemi · oʻrtacha',sm(avg(JA))+sub(JA.length?JA.length+' ta chiqim':''));
+ const comp=(t,o)=>{if(!o)return `<div><h3>${t}</h3><p class="empty">Chiqarilmagan</p></div>`;
+  const k=outKg(o),v=outSum(o,cfg);
+  return `<div><h3>${t}<small>${dw(o.date)}</small></h3><div class="scroll"><table><thead><tr><th class="l">Mahsulot</th><th>kg</th><th>Narxi</th><th>Summa</th></tr></thead><tbody>`+
+   stockItems(cfg).filter(x=>o.items[x.id]).map(x=>`<tr><td class="l">${esc(x.name)}</td><td>${fq(o.items[x.id])}</td><td>${fmt(pr(x.id))}</td><td>${fmt(o.items[x.id]*pr(x.id))}</td></tr>`).join('')+
+   `</tbody><tfoot><tr><td class="l">Jami</td><td>${fmt(k)}</td><td>${k?fmt(v/k):''}</td><td>${fmt(v)}</td></tr></tfoot></table></div></div>`};
+ $('omComp').innerHTML=comp('3-sex tovuqlarga',T)+comp('1-sex joʻjalarga',J);
 }
 $('omDay').onchange=()=>omShow(+$('omDay').value);
 $('omPrev').onclick=()=>oi>0&&omShow(oi-1);
@@ -548,29 +546,11 @@ function trendInit(){
  const pts=[];for(let i=29;i>=0;i--){const dt=addDays(today,-i),d=by[dt];pts.push({date:dt,d})}
  // Bugun hali kiritilmagan boʻlsa, grafik kechagi kun bilan tugaydi
  if(!pts[29].d)pts.pop();
- // 7 kunlik oʻrtacha: shu kun va oldingi 6 kun (kiritilgan kunlar boʻyicha). Tuxum berish — jami tuxum ÷ jami tovuq
- const win=(dt,n=7)=>{const R=[];for(let k=0;k<n;k++){const d=by[addDays(dt,-k)];if(d)R.push(d)}return R};
- const avgPct=R=>{const h=R.reduce((a,d)=>a+d.hens,0);return h?R.reduce((a,d)=>a+d.eggs,0)/h*100:null};
- const avgDead=R=>{const X=R.filter(d=>d.dead!=null);return X.length?X.reduce((a,d)=>a+d.dead,0)/X.length:null};
- for(const p of pts){const R=p.d?win(p.date):[];p.ap=R.length>=3?avgPct(R):null;p.ad=R.length>=3?avgDead(R):null}
  const tip=(l,v)=>`<div><span>${l}</span>${v}</div>`;
- miniChart($('cPct'),pts.map(p=>({...p,v:p.d?p.d.pct:null,a:p.ap})),{avg:1,label:'Tuxum berish foizi, oxirgi 30 kun',ax:v=>fmt(v)+'%',
-  tip:p=>tip('Tuxum berish','<strong>'+pctStr(p.v)+'</strong>')+(p.a!=null?tip('7 kunlik oʻrtacha',pctStr(p.a)):'')+tip('Olingan tuxum',fmt(p.d.eggs))+tip('Tovuqlar',fmt(p.d.hens))});
- miniChart($('cDead'),pts.map(p=>({...p,v:p.d?p.d.dead:null,a:p.ad})),{bar:1,avg:1,label:'Kunlik oʻlgan tovuqlar, oxirgi 30 kun',ax:v=>fmt(v),
-  tip:p=>tip('Oʻlgan','<strong>'+fmt(p.v)+' bosh</strong>')+(p.a!=null?tip('7 kunlik oʻrtacha',fq(Math.round(p.a*10)/10)):'')+tip('Tovuqlar',fmt(p.d.hens))+tip('Ulushi',(p.v/p.d.hens*100).toFixed(2).replace('.',',')+'%')});
- document.querySelectorAll('#trendCard .lg').forEach(x=>x.remove());
- $('cPct').insertAdjacentHTML('afterend','<div class="lg"><span><i></i>kunlik</span><span><i class="b"></i>7 kunlik oʻrtacha</span></div>');
- $('cDead').insertAdjacentHTML('afterend','<div class="lg"><span><i class="c"></i>kunlik</span><span><i class="b r"></i>7 kunlik oʻrtacha</span></div>');
- // Xulosa: oxirgi 7 kun va undan oldingi 7 kun (oxirgi kiritilgan kungacha)
- const lastD=LD.length?LD[LD.length-1].date:null;
- if(lastD){
-  const A=win(lastD),P=win(addDays(lastD,-7)),pa=avgPct(A),pp=avgPct(P);
-  const dA=A.reduce((a,d)=>a+(d.dead||0),0),dP=P.reduce((a,d)=>a+(d.dead||0),0);
-  // Oldingi hafta qiymati yonida: tuxum berish oshsa — yashil, oʻlim kamaysa — yashil
-  const ar=(a,b)=>a>b?'▲':a<b?'▼':'';
-  $('tSum').innerHTML=`<div><small>Tuxum berish · 7 kunlik oʻrtacha</small><b>${pctStr(pa)}</b>${pp!=null?`<span class="${pa>=pp?'up':'dn'}">${ar(pa,pp)} oldingi hafta ${pctStr(pp)}</span>`:''}</div>`+
-   `<div><small>Oʻlim · oxirgi 7 kun</small><b>${fmt(dA)}<em>bosh</em></b>${dP?`<span class="${dA<=dP?'up':'dn'}">${ar(dA,dP)} oldingi hafta ${fmt(dP)}</span>`:''}</div>`;
- }else $('tSum').innerHTML='';
+ miniChart($('cPct'),pts.map(p=>({...p,v:p.d?p.d.pct:null})),{label:'Tuxum berish foizi, oxirgi 30 kun',ax:v=>fmt(v)+'%',
+  tip:p=>tip('Tuxum berish','<strong>'+pctStr(p.v)+'</strong>')+tip('Olingan tuxum',fmt(p.d.eggs))+tip('Tovuqlar',fmt(p.d.hens))});
+ miniChart($('cDead'),pts.map(p=>({...p,v:p.d?p.d.dead:null})),{bar:1,label:'Kunlik oʻlgan tovuqlar, oxirgi 30 kun',ax:v=>fmt(v),
+  tip:p=>tip('Oʻlgan','<strong>'+fmt(p.v)+' bosh</strong>')+tip('Tovuqlar',fmt(p.d.hens))+tip('Ulushi',(p.v/p.d.hens*100).toFixed(2).replace('.',',')+'%')});
  const W=pts.filter(p=>p.d),last=W[W.length-1];
  $('tPct').textContent=last?pctStr(last.d.pct):'';
  $('tDead').textContent=last&&last.d.dead!=null?fmt(last.d.dead):'';

@@ -24,12 +24,9 @@
 .list .d{display:flex;justify-content:space-between;background:var(--soft);border-radius:8px;padding:6px 10px;margin-top:12px;font-size:13px;font-weight:600}
 .list .d:first-child{margin-top:0}
 .list .d span:last-child{font-variant-numeric:tabular-nums}
-.ftiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 12px}
-.ftiles div{background:var(--soft);border-radius:10px;padding:12px 14px;min-width:0}
-.ftiles small{display:block;font-size:12px;color:var(--mut)}
-.ftiles b{display:block;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ftiles b em{font-style:normal;font-size:13px;font-weight:500;color:var(--mut);margin-left:4px}
-.ftiles span{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+#cats .bar{cursor:pointer;border-radius:8px;padding:6px 8px;margin:4px -8px}
+#cats .bar:hover,#cats .bar:focus-visible{background:var(--soft);outline:0}
+#cats .bar .t span:first-child::after{content:" ›";color:var(--mut)}
 tfoot td{font-weight:700;border-bottom:0}
 </style>
 <script type="speculationrules">{"prerender":[{"urls":["/"],"eagerness":"moderate"}]}</script>
@@ -62,16 +59,6 @@ tfoot td{font-weight:700;border-bottom:0}
  </table></div>
 </section>
 
-<section class="card" style="margin-bottom:14px">
- <div class="ch"><h2>Isitish: solarka va propan</h2><span class="meta" id="fMeta"></span></div>
- <div class="ftiles" id="fTiles"></div>
- <div class="scroll" style="max-height:340px"><table>
-  <thead><tr><th class="l">Sana</th><th>Solarka, litr</th><th>Propan, soʻm</th><th class="dsk">Jami, soʻm</th></tr></thead>
-  <tbody id="fRows"></tbody><tfoot id="fFoot"></tfoot>
- </table></div>
- <p class="note" id="fNote" hidden></p>
-</section>
-
 <div class="grid g2">
  <section class="card">
   <div class="ch"><h2>Nimaga ketgan</h2><span class="meta" id="catN"></span></div>
@@ -83,6 +70,7 @@ tfoot td{font-weight:700;border-bottom:0}
  </section>
 </div>
 </main>
+<dialog class="lst" id="lst" aria-labelledby="lstS"></dialog>
 <script src="/common.js"></script>
 <script src="/joja.js"></script>
 <script>
@@ -101,20 +89,10 @@ function render(L,D){
  $('dN').textContent=D.length?`${D.length} kunda ${fmt(dead)} bosh`:'';
  $('drows').innerHTML=D.map(d=>`<tr><td class="l">${dayLabel(d.date)}</td><td class="${d.dead?'neg':''}">${fmt(d.dead)}</td><td class="dsk">${n?pc(d.dead/n):''}</td><td>${n?fmt(al[d.date]):''}</td></tr>`).join('')
   ||'<tr><td colspan="4" class="empty">Hali kiritilmagan</td></tr>';
- // Isitish: jami solarka (litr) va propan (balon), kunlar boʻyicha
- const Fu=jojaFuel(L),tl=(x,u)=>(x.est?'~':'')+fmt(x.n)+`<em>${u}</em>`;
- $('fMeta').textContent=Fu.days?dayLabel(Fu.from)+' dan · '+Fu.days+' kun':'';
- $('fTiles').innerHTML=`<div><small>Solarka</small><b>${tl(Fu.sol,'litr')}</b><span>${money(Fu.sol.amount)}${Fu.days?' · kuniga ~'+fmt(Fu.sol.n/Fu.days)+' litr':''}</span></div>`+
-  `<div><small>Propan</small><b>${short(Fu.pro.amount)}<em>soʻm</em></b><span>${Fu.days?'kuniga ~'+money(Fu.pro.amount/Fu.days):''}</span></div>`;
- const FD={};for(const f of Fu.F){const o=FD[f.e.date]=FD[f.e.date]||{sol:0,pro:0,a:0,se:0,pe:0};if(f.k==='sol'){o.sol+=f.n;o.se|=f.est}else if(f.k==='pro'){o.pro+=f.e.amount}o.a+=f.e.amount}
- $('fRows').innerHTML=Object.keys(FD).sort().reverse().map(d=>{const o=FD[d];return `<tr><td class="l">${dayLabel(d)}</td><td>${o.sol?(o.se?'~':'')+fmt(o.sol):'—'}</td><td>${o.pro?fmt(o.pro):'—'}</td><td class="dsk">${fmt(o.a)}</td></tr>`}).join('')||'<tr><td colspan="4" class="empty">Hali yoqilgʻi yozilmagan</td></tr>';
- $('fFoot').innerHTML=Fu.F.length?`<tr><td class="l">Jami</td><td>${Fu.sol.est?'~':''}${fmt(Fu.sol.n)}</td><td>${fmt(Fu.pro.amount)}</td><td class="dsk">${fmt(Fu.sol.amount+Fu.pro.amount)}</td></tr>`:'';
- const ne=Fu.sol.est;
- $('fNote').hidden=!ne;$('fNote').innerHTML=ne?`<b>~</b> — taxminiy (litr yozilmagan)`:'';
  const bc={};for(const e of L)bc[e.cat]=(bc[e.cat]||0)+e.amount;
  const cm=Math.max(1,...Object.values(bc));
  $('catN').textContent=money(tot);
- $('cats').innerHTML=Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar"><div class="t"><span>${esc(jojaCat(c))}</span><span>${fmt(v)} · ${(v/tot*100).toFixed(1).replace('.',',')}%</span></div><div class="b"><i style="width:${v/cm*100}%"></i></div></div>`).join('')||'<div class="empty">Hali xarajat kiritilmagan</div>';
+ $('cats').innerHTML=Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar" role="button" tabindex="0" data-c="${esc(c)}"><div class="t"><span>${esc(jojaCat(c))}</span><span>${fmt(v)} · ${(v/tot*100).toFixed(1).replace('.',',')}%</span></div><div class="b"><i style="width:${v/cm*100}%"></i></div></div>`).join('')||'<div class="empty">Hali xarajat kiritilmagan</div>';
  // Roʻyxat sanalar boʻyicha guruhlanadi
  const DT={};for(const e of L)DT[e.date]=(DT[e.date]||0)+e.amount;
  let h='',d='';
@@ -123,7 +101,35 @@ function render(L,D){
   h+=`<div class="r"><span>${esc(e.name)}<small>${esc(jojaCat(e.cat))}${e.qty?' · '+fq(e.qty)+' '+jojaUnit(e.cat):''}</small></span><b>${fmt(e.amount)}</b></div>`;
  }
  $('list').innerHTML=h||'<div class="empty">Xarajat yoʻq</div>';
+ LL=L;
+ $('cats').querySelectorAll('.bar').forEach(b=>{b.onclick=()=>catOpen(b.dataset.c);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();catOpen(b.dataset.c)}}});
  $('listN').textContent=L.length+' ta yozuv';
+}
+// Toifa bosilganda: shu summa qaysi yozuvlardan yigʻilgani
+let LL=[];
+function catOpen(c){
+ const L=LL.filter(e=>e.cat===c),v=L.reduce((a,e)=>a+e.amount,0),tot=LL.reduce((a,e)=>a+e.amount,0);
+ const sumOf=X=>X.reduce((a,x)=>a+x.e.amount,0);
+ let b='';
+ if(c==='yoqilgi'){
+  const Fu=jojaFuel(L),S=Fu.F.filter(f=>f.k==='sol'),P=Fu.F.filter(f=>f.k==='pro'),B=Fu.F.filter(f=>f.k==='boshqa');
+  if(S.length)b+=lsec('Solarka',(Fu.sol.est?'~':'')+fmt(Fu.sol.n)+' litr · '+fmt(Fu.sol.amount)+' soʻm')+
+   S.map(f=>lrow(dayLabel(f.e.date),esc(f.e.name),(f.est?'~':'')+fmt(f.n)+' litr',fmt(f.e.amount)+' soʻm')).join('');
+  if(P.length)b+=lsec('Propan',fmt(Fu.pro.amount)+' soʻm')+P.map(f=>lrow(dayLabel(f.e.date),esc(f.e.name),fmt(f.e.amount)+' soʻm')).join('');
+  if(B.length)b+=lsec('Boshqa',fmt(sumOf(B))+' soʻm')+B.map(f=>lrow(dayLabel(f.e.date),esc(f.e.name),fmt(f.e.amount)+' soʻm')).join('');
+ }else if(c==='yem'){
+  const A=L.filter(e=>e.auto==='ombor'),M=L.filter(e=>!e.auto);
+  for(const e of A){
+   b+=lsec(dayLabel(e.date)+' · ombordan',fmt(e.qty)+' kg · '+fmt(e.amount)+' soʻm');
+   const I=(e.items||[]).slice().sort((x,y)=>y.kg*y.price-x.kg*x.price);
+   b+=I.filter(i=>!i.x).map(i=>lrow(esc(i.name),fq(i.kg)+' kg × '+fmt(i.price)+' soʻm',fmt(i.kg*i.price)+' soʻm')).join('');
+   b+=I.filter(i=>i.x).map(i=>lrow(esc(i.name),fq(i.kg)+' kg · «Sotib olingan»da hisoblangan','—')).join('');
+  }
+  if(M.length)b+=lsec('Sotib olingan',fmt(M.reduce((a,e)=>a+e.amount,0))+' soʻm')+M.map(e=>lrow(dayLabel(e.date),esc(e.name)+(e.qty?' · '+fq(e.qty)+' kg':''),fmt(e.amount)+' soʻm')).join('');
+ }else{
+  b+=L.map(e=>lrow(dayLabel(e.date),esc(e.name)+(e.qty?' · '+fq(e.qty)+' '+jojaUnit(c):''),fmt(e.amount)+' soʻm')).join('');
+ }
+ lstOpen('Joʻja partiyasi · '+esc(jojaCat(c)),money(v),L.length+' ta yozuv · jami xarajatning '+(tot?(v/tot*100).toFixed(1).replace('.',','):0)+'%',b,'');
 }
 async function load(){
  try{const [L,D]=await Promise.all([getJoja(),getJDead()]);render(L,D);$('err').hidden=true}

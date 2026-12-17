@@ -1248,8 +1248,30 @@ function cleanJoja(b) {
   }
   return { date: b.date, cat: b.cat, name, qty, amount };
 }
+// 2026-12-17 foydalanuvchi: omborda joʻjaga chiqarilgan yem joʻja xarajatiga tushadi. Alohida saqlanmaydi — har soʻrovda
+// ombor chiqimidan hosil qilinadi (kg × ombordagi narx, tovuq yemi kabi), shuning uchun chiqim oʻzgarsa xarajat ham oʻzgaradi.
+// Fermaning kirim-chiqimiga qoʻshilmaydi (joʻja hisobi alohida).
+// Makka va vitaminlar joʻja uchun alohida xarid qilinib, joʻja xarajatiga oldin kiritilgan — ular ikki marta
+// hisoblanmasin (foydalanuvchi, 2026-12-17): bunday mahsulotlar x:1 bilan belgilanadi va summaga qoʻshilmaydi.
+const JOJA_YEM_SKIP = new Set(['makka', ...VIT]);
+async function jojaYemRows() {
+  const st = await getStock();
+  return st.outs.filter(o => o.grp === 'joja').map(o => {
+    const items = Object.entries(o.items).map(([id, kg]) => {
+      const it = st.cfg.items.find(i => i.id === id) || { name: id, price: 0 };
+      return { id, name: it.name, kg, price: it.price || 0, ...(JOJA_YEM_SKIP.has(id) ? { x: 1 } : {}) };
+    });
+    const qty = Math.round(items.reduce((a, i) => a + i.kg, 0) * 100) / 100;
+    return { id: 'ombor' + o.date.replace(/-/g, ''), date: o.date, cat: 'yem', name: 'Ombordan chiqarilgan yem', qty,
+      amount: Math.round(items.reduce((a, i) => a + (i.x ? 0 : i.kg * i.price), 0)), auto: 'ombor', items, ts: o.ts || 0 };
+  });
+}
 app.get('/api/joja', async (req, res) => {
-  try { await jojaSeedOnce(); res.json((await getJojaAll()).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0))); }
+  try {
+    await jojaSeedOnce();
+    const [L, Y] = await Promise.all([getJojaAll(), jojaYemRows().catch(e => { console.error('jojaYem', e.message); return []; })]);
+    res.json([...L, ...Y].sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0)));
+  }
   catch (e) { res.status(500).json({ error: 'Bazaga ulanib boʻlmadi' }); }
 });
 app.post('/api/joja', auth, async (req, res) => {
