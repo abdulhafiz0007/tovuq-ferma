@@ -57,13 +57,9 @@ tfoot td{font-weight:700;border-bottom:0}
  </div>
 </section>
 
-<!-- Joʻja oʻlimi: har kuni padej va tirik qolgani (2026-12-15 dan koʻrsatiladi) -->
 <section class="card" style="margin-bottom:14px">
- <div class="ch"><h2>Joʻja oʻlimi</h2><span class="meta" id="dN"></span></div>
- <div class="scroll" style="max-height:340px"><table>
-  <thead><tr><th class="l">Sana</th><th>Oʻlgan, bosh</th><th class="dsk">Ulushi</th><th>Tirik qoldi</th></tr></thead>
-  <tbody id="drows"></tbody>
- </table></div>
+ <div class="ch"><h2>Nimaga ketgan</h2><span class="meta" id="catN"></span></div>
+ <div id="cats"><div class="empty">Yuklanmoqda…</div></div>
 </section>
 
 <section class="card" id="yCard" style="margin-bottom:14px" hidden>
@@ -75,16 +71,19 @@ tfoot td{font-weight:700;border-bottom:0}
  </table></div>
 </section>
 
-<div class="grid g2">
- <section class="card">
-  <div class="ch"><h2>Nimaga ketgan</h2><span class="meta" id="catN"></span></div>
-  <div id="cats"><div class="empty">Yuklanmoqda…</div></div>
- </section>
- <section class="card">
-  <div class="ch"><h2>Barcha xarajatlar</h2><span class="meta" id="listN"></span></div>
-  <div class="list" id="list"></div>
- </section>
-</div>
+<!-- Joʻja oʻlimi: har kuni padej va tirik qolgani -->
+<section class="card" style="margin-bottom:14px">
+ <div class="ch"><h2>Joʻja oʻlimi</h2><span class="meta" id="dN"></span></div>
+ <div class="scroll" style="max-height:340px"><table>
+  <thead><tr><th class="l">Sana</th><th>Oʻlgan, bosh</th><th class="dsk">Ulushi</th><th>Tirik qoldi</th></tr></thead>
+  <tbody id="drows"></tbody>
+ </table></div>
+</section>
+
+<section class="card">
+ <div class="ch"><h2>Barcha xarajatlar</h2><span class="meta" id="listN"></span></div>
+ <div class="list" id="list"></div>
+</section>
 </main>
 <dialog class="lst" id="lst" aria-labelledby="lstS"></dialog>
 <script src="/common.js"></script>
