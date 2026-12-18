@@ -87,7 +87,7 @@ td.nm small{display:block;color:var(--mut);font-size:12px}
   <div class="card">
    <div class="ch"><h2>Oʻlim boʻyicha</h2><span class="meta" id="dcnt"></span></div>
    <div class="scroll" style="max-height:300px"><table>
-    <thead><tr><th class="l">Sana</th><th>Oʻlgan</th><th>Tirik qoldi</th><th style="width:44px"></th></tr></thead>
+    <thead><tr><th class="l">Sana</th><th>Oʻlgan</th><th>Tirik qoldi</th><th style="width:80px"></th></tr></thead>
     <tbody id="drows"></tbody>
    </table></div>
   </div>
@@ -168,6 +168,7 @@ $('dform').onsubmit=async ev=>{
  if(r.status===401){location.reload();return}
  const j=await r.json().catch(()=>({}));
  if(!r.ok){$('dmsg').textContent=j.error||'Saqlab boʻlmadi';return}
+ $('dform').classList.remove('editing');
  toast(`${dayLabel(date)}: ${fmt(dead)} bosh saqlandi`);load();
 };
 async function delDead(date){
@@ -183,10 +184,17 @@ function showDead(n){
  let left=n;const asc=[...DEAD].sort((a,b)=>a.date.localeCompare(b.date)),alive={};
  for(const d of asc){left-=d.dead;alive[d.date]=left}
  $('dcnt').textContent=DEAD.length?'jami '+fmt(DEAD.reduce((a,d)=>a+d.dead,0))+' bosh':'';
- $('drows').innerHTML=DEAD.map(d=>`<tr><td class="l">${dayLabel(d.date)}</td><td class="neg">${fmt(d.dead)}</td><td>${n?fmt(alive[d.date]):''}</td><td><button class="ico del" data-dd="${d.date}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
+ $('drows').innerHTML=DEAD.map(d=>`<tr><td class="l">${dayLabel(d.date)}</td><td class="neg">${fmt(d.dead)}</td><td>${n?fmt(alive[d.date]):''}</td><td><button class="ico" data-de="${d.date}" aria-label="Tahrirlash" title="Tahrirlash">✎</button><button class="ico del" data-dd="${d.date}" aria-label="Oʻchirish" title="Oʻchirish">✕</button></td></tr>`).join('')
   ||'<tr><td colspan="4" class="empty">Hali kiritilmagan</td></tr>';
  $('drows').querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>delDead(b.dataset.dd));
+ $('drows').querySelectorAll('[data-de]').forEach(b=>b.onclick=()=>editDead(b.dataset.de));
  $('ddate').onchange();
+}
+// ✎ bosilganda: shu kun formaga chiqadi, son oʻzgartirilib «Oʻzgartirish» bosiladi
+function editDead(date){
+ $('ddate').value=date;$('ddate').onchange();$('dmsg').textContent='';
+ $('dform').classList.add('editing');$('dform').scrollIntoView({behavior:'smooth',block:'start'});
+ $('ddead').focus();$('ddead').select();
 }
 
 function show(){

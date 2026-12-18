@@ -26,7 +26,11 @@
 .list .d span:last-child{font-variant-numeric:tabular-nums}
 #cats .bar{cursor:pointer;border-radius:8px;padding:6px 8px;margin:4px -8px}
 #cats .bar:hover,#cats .bar:focus-visible{background:var(--soft);outline:0}
-#cats .bar .t span:first-child::after{content:" ›";color:var(--mut)}
+#cats .bar .t span:first-child::after{content:" ›";color:var(--mut);display:inline-block;transition:transform .15s}
+#cats .bar.open{background:var(--soft)}
+#cats .bar.open .t span:first-child::after{transform:rotate(90deg)}
+#cats .dd{margin:0 0 8px}#cats .dd .md-b{padding:0 2px 6px;font-size:14px}#cats .dd .md-s:first-child{margin-top:6px}
+#cats .dd .md-r{padding:10px 0}#cats .dd .md-r b,#cats .dd .md-r .a{font-size:14px}
 tfoot td{font-weight:700;border-bottom:0}
 .ytiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 12px}
 .ytiles div{background:var(--soft);border-radius:10px;padding:11px 13px;min-width:0}
@@ -107,7 +111,7 @@ function render(L,D){
  const bc={};for(const e of L)bc[e.cat]=(bc[e.cat]||0)+e.amount;
  const cm=Math.max(1,...Object.values(bc));
  $('catN').textContent=money(tot);
- $('cats').innerHTML=Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar" role="button" tabindex="0" data-c="${esc(c)}"><div class="t"><span>${esc(jojaCat(c))}</span><span>${fmt(v)} · ${(v/tot*100).toFixed(1).replace('.',',')}%</span></div><div class="b"><i style="width:${v/cm*100}%"></i></div></div>`).join('')||'<div class="empty">Hali xarajat kiritilmagan</div>';
+ $('cats').innerHTML=Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar" role="button" tabindex="0" aria-expanded="false" data-c="${esc(c)}"><div class="t"><span>${esc(jojaCat(c))}</span><span>${fmt(v)} · ${(v/tot*100).toFixed(1).replace('.',',')}%</span></div><div class="b"><i style="width:${v/cm*100}%"></i></div></div>`).join('')||'<div class="empty">Hali xarajat kiritilmagan</div>';
  // Roʻyxat sanalar boʻyicha guruhlanadi
  const DT={};for(const e of L)DT[e.date]=(DT[e.date]||0)+e.amount;
  let h='',d='';
@@ -132,7 +136,9 @@ function render(L,D){
   $('yfoot').innerHTML=`<tr><td class="l">Jami</td><td>${fmt(kg)}</td><td class="dsk">${fmt(val/kg)}</td><td>${fmt(val)}</td></tr>`;
   $('yrows').querySelectorAll('tr').forEach(r=>{r.onclick=()=>yemOpen(r.dataset.y);r.onkeydown=e=>{if(e.key==='Enter')yemOpen(r.dataset.y)}});
  }
- $('cats').querySelectorAll('.bar').forEach(b=>{b.onclick=()=>catOpen(b.dataset.c);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();catOpen(b.dataset.c)}}});
+ $('cats').querySelectorAll('.bar').forEach(b=>{b.onclick=()=>catToggle(b.dataset.c);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();catToggle(b.dataset.c)}}});
+ // Har daqiqalik yangilanishda ochiq toifa yopilib qolmasin
+ if(openCat){if(bc[openCat])catOpen(openCat);else openCat=null}
  $('listN').textContent=L.length+' ta yozuv';
 }
 // Toifa bosilganda: shu summa qaysi yozuvlardan yigʻilgani
@@ -159,7 +165,16 @@ function catOpen(c){
  }else{
   b+=L.map(e=>lrow(dayLabel(e.date),esc(e.name)+(e.qty?' · '+fq(e.qty)+' '+jojaUnit(c):''),fmt(e.amount)+' soʻm')).join('');
  }
- lstOpen('Joʻja partiyasi · '+esc(jojaCat(c)),money(v),L.length+' ta yozuv · jami xarajatning '+(tot?(v/tot*100).toFixed(1).replace('.',','):0)+'%',b,'');
+ // Modal emas — bosilgan toifa ostida ochiladi; yana bosilsa yopiladi
+ const bar=$('cats').querySelector(`.bar[data-c="${CSS.escape(c)}"]`);if(!bar)return;
+ const box=document.createElement('div');box.className='lst dd';box.innerHTML=`<div class="md-b">${b}</div>`;
+ bar.classList.add('open');bar.setAttribute('aria-expanded','true');bar.after(box);
+}
+let openCat=null;
+function catToggle(c){
+ $('cats').querySelectorAll('.dd').forEach(x=>x.remove());
+ $('cats').querySelectorAll('.bar.open').forEach(x=>{x.classList.remove('open');x.setAttribute('aria-expanded','false')});
+ openCat=openCat===c?null:c;if(openCat)catOpen(openCat);
 }
 // Bitta yem chiqimi: tarkibi partiya narxlarida
 function yemOpen(id){
