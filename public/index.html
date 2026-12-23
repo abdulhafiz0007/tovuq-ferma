@@ -35,9 +35,7 @@ main{padding-top:18px}
 .k .v{font-size:clamp(19px,2.2vw,22px)}
 .k .sub{font-size:12px;font-weight:400;color:var(--mut);margin-top:3px;white-space:nowrap}
 .k .sub b{font-weight:600;color:inherit;font-size:inherit}
-a.k,.k[role=button]{color:inherit;text-decoration:none;cursor:pointer;transition:border-color .15s,transform .15s}
-a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
-.k[role=button]:active{transform:scale(.98)}
+a.k,.k[role=button]{color:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .k .go{margin-left:auto;color:var(--mut);font-size:15px;line-height:1}
 
 /* Statistik plitkalar */
@@ -71,7 +69,7 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 .lnote{font-size:13px;color:var(--mut);margin:-4px 0 12px}
 #layCard h2 small,.jcard h2 small{display:block;font-size:13px;font-weight:500;color:var(--mut);margin-top:2px}
 .jcard{display:block;margin-bottom:14px;color:inherit;text-decoration:none}
-.jcard:hover{border-color:var(--mut)}
+.jcard{-webkit-tap-highlight-color:transparent}
 .jcard .go{font-size:20px;color:var(--mut)}
 #jTiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:600px){#jTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -105,7 +103,7 @@ a.k:hover,.k[role=button]:hover{border-color:var(--mut)}
 #omCard .lnote{margin:0 0 4px}
 .omgo{margin-top:16px}
 a.tile{text-decoration:none;color:inherit;display:block}
-a.tile:hover{background:var(--line)}
+a.tile{-webkit-tap-highlight-color:transparent}
 a.tile .go{margin-left:auto;font-size:15px}
 .omline{font-size:15px}
 .omline b{font-size:20px;font-variant-numeric:tabular-nums}
@@ -303,7 +301,7 @@ function actual(){
  const sd=today,T=dayStats(E,sd,fx),dw='Bugungi',has=E.some(e=>e.date===today);
  const nd='<span class="nd">—</span>',ndSub='<span class="wait">hali kiritilmagan</span>';
  const net=S.in-S.out,pnet=PS.in-PS.out;
- FX=fx;SD=sd;MS={S,mk,dn};
+ FX=fx;SD=sd;
 
  $('hLbl').textContent=`Shu oy sof foyda · ${MO[now.getMonth()]} 1–${dn}`;
  $('hNet').textContent=money(net);
@@ -313,16 +311,17 @@ function actual(){
   $('hDelta').innerHTML=`<span class="delta">${d>=0?'▲':'▼'} ${short(Math.abs(d))} soʻm</span><small style="opacity:.85">oʻtgan oyning shu davriga nisbatan (${short(pnet)})</small>`;
  }else $('hDelta').innerHTML='';
 
- // Shu oy sotilgan tuxum (oddiy + siniq, klitka) va 1 klitkaning tannarxi (shu oy chiqimi ÷ sotilgan klitka)
+ // Shu oy sotilgan tuxum (oddiy + siniq, klitka) va 1 klitkaning tannarxi (shu oy chiqimi ÷ shu oy chiqqan klitka)
  const kl=S.L.reduce((a,e)=>a+((e.cat==='tuxum'||e.cat==='siniq')&&e.qty?e.qty:0),0);
- const sk=S.L.reduce((a,e)=>a+(e.cat==='siniq'&&e.qty?e.qty:0),0);
+ const pk=layDays().filter(d=>ym(d.date)===mk&&d.date<=today).reduce((a,d)=>a+(d.trays!=null?d.trays:Math.floor(d.eggs/30)),0);
+ MS={S,mk,dn,pk};
  $('kpis').innerHTML=[
   ['<i class="dot d-in"></i>'+dw+' kirim',has?short(T.in)+U:nd,'in',has?'':ndSub],
   ['<i class="dot d-out"></i>'+dw+' chiqim',has?short(T.out)+U:nd,'out',has?'':ndSub],
   ['Oʻrtacha kunlik sof',`<span class="${net<0?'neg':'pos'}">${short(net/dn)}</span>${U}`],
   ['Oʻrtacha kunlik chiqim',short(S.out/dn)+U],
   ['Shu oy sotilgan tuxum',fmt(kl)+'<small>klitka</small>','egg'],
-  ['1 klitka tannarxi',kl?fmt(S.out/kl)+U:'—',kl?'cost':'']
+  ['1 klitka tannarxi',pk?fmt(S.out/pk)+U:'—',pk?'cost':'']
  ].map(kpi).join('');
  if(S.est.length){
   $('estnote').innerHTML=`<b>${monthName(mk)}</b> uchun ${S.est.map(c=>catName(c).toLowerCase()).join(', ')} hali kiritilmagan — hisobda oʻtgan oy summasi <b>taxminiy</b> olindi. Toʻlov kiritilgach aniq summaga almashadi.`;
@@ -381,28 +380,27 @@ function openEggs(){
  const now=new Date(),mk=ym(iso(now)),L=E.filter(e=>ym(e.date)===mk&&(e.cat==='tuxum'||e.cat==='siniq'));
  const sum=(c,f)=>L.reduce((a,e)=>a+(e.cat===c?f(e):0),0);
  const row=c=>{const q=sum(c,e=>e.qty||0),a=sum(c,e=>e.amount);
-  return `<div class="md-r"><b>${c==='siniq'?'Siniq tuxum':'Oddiy tuxum'}</b><span>${q?'1 klitka oʻrtacha '+fmt(a/q)+' soʻm · '+money(a):'sotilmagan'}</span><div class="a">${fmt(q)} klitka</div></div>`};
+  return `<div class="md-r"><b>${c==='siniq'?'Siniq tuxum':'Butun tuxum'}</b><span>${q?'oʻrtacha '+fmt(a/q)+' soʻmdan · '+money(a):'sotilmagan'}</span><div class="a">${fmt(q)} klitka</div></div>`};
  const sk=sum('siniq',e=>e.qty||0),tot=sum('tuxum',e=>e.qty||0)+sk;
  $('dlgT').textContent='Shu oy sotilgan tuxum · '+MO[now.getMonth()]+' 1–'+now.getDate();
  $('dlgTot').innerHTML=fmt(tot)+' klitka';
  $('dlgB').innerHTML=row('tuxum')+row('siniq');
  $('dlgF').hidden=false;
- $('dlgF').innerHTML=`<span>Jami tuxum sotuvidan</span><b class="pos">${money(sum('tuxum',e=>e.amount)+sum('siniq',e=>e.amount))}</b>`;
+ $('dlgF').innerHTML=`<span>Jami · ${fmt(tot)} klitka</span><b class="pos">${money(sum('tuxum',e=>e.amount)+sum('siniq',e=>e.amount))}</b>`;
  $('dlg').showModal();
 }
-// 1 klitka tannarxi: shu oy chiqimlari roʻyxati, sotilgan klitka va boʻlish natijasi
+// 1 klitka tannarxi: shu oy chiqimlari roʻyxati ÷ shu oy chiqqan klitka
 function openCost(){
- if(!MS)return;
- const {S,mk,dn}=MS,kl=S.L.reduce((a,e)=>a+((e.cat==='tuxum'||e.cat==='siniq')&&e.qty?e.qty:0),0);
- if(!kl)return;
+ if(!MS||!MS.pk)return;
+ const {S,mk,dn,pk}=MS;
  const rows=Object.entries(S.outCats).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([c,v])=>
   `<div class="md-r"><b>${esc(catName(c))}</b><span>${S.fixMonth.cats[c]?'oylik toʻlovning shu oyga tushgan qismi':''}</span><div class="a">${fmt(v)}</div></div>`).join('');
  $('dlgT').textContent='1 klitka tannarxi · '+monthName(mk)+' 1–'+dn;
- $('dlgTot').innerHTML=fmt(S.out/kl)+' soʻm';
- $('dlgB').innerHTML=`<div class="md-s"><span>Shu oy chiqimlari</span><b>${money(S.out)}</b></div>`+rows+
-  `<div class="md-s"><span>Shu oy sotilgan tuxum</span><b>${fmt(kl)} klitka</b></div>`;
+ $('dlgTot').innerHTML=fmt(S.out/pk)+' soʻm';
+ $('dlgB').innerHTML=`<div class="md-s"><span>Jami chiqimlar</span><b>${money(S.out)}</b></div>`+rows+
+  `<div class="md-s"><span>Jami chiqqan tuxum</span><b>${fmt(pk)} klitka</b></div>`;
  $('dlgF').hidden=false;
- $('dlgF').innerHTML=`<span>${short(S.out)} soʻm ÷ ${fmt(kl)} klitka</span><b>${fmt(S.out/kl)} soʻm</b>`;
+ $('dlgF').innerHTML=`<span>${short(S.out)} soʻm ÷ ${fmt(pk)} klitka</span><b>${fmt(S.out/pk)} soʻm</b>`;
  $('dlg').showModal();
 }
 $('dlgX').onclick=()=>$('dlg').close();
