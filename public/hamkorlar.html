@@ -89,9 +89,9 @@ function render(){
  $('lHead').innerHTML=S?`<tr><th class="l">Ismi</th><th>Keltirgan</th><th>Toʻlangan</th><th>Bizning qarzimiz</th></tr>`
   :`<tr><th class="l">Ismi</th><th class="l dsk">Kunlari</th><th>Shu oy<span class="dsk">, klitka</span></th><th class="dsk">Toʻlagan</th><th>Qarzi</th></tr>`;
  const kl=id=>buys(id).filter(e=>e.date.slice(0,7)===mk).reduce((a,e)=>a+(e.qty||0),0);
- // Yetkazuvchi: ismi ostida nima yetkazadi; keltirgani — tonna, ostida summasi
+ // Yetkazuvchi: ismi ostida nima yetkazadi; keltirgani — summasi, ostida kg
  const kg=l=>l.rows.reduce((a,r)=>a+(r.t==='in'&&r.qty?r.qty:0),0),sm=t=>`<span style="display:block;font-size:12px;color:var(--mut);font-weight:400">${t}</span>`;
- const got=(k,v)=>k||v?fq(k/1000)+' t'+sm(fmt(v)):'—';
+ const got=(k,v)=>k||v?fmt(v)+sm(fmt(k)+' kg'):'—';
  $('lRows').innerHTML=R.length?R.map(({c,l})=>{const u=S?(c.items||[]).map(itemName).join(', '):c.note;return `<tr class="pick" data-id="${c.id}"><td class="l"><b>${esc(c.name)}</b>${u?sm(esc(u)):''}</td>${S?'':`<td class="items dsk">${wdStr(c)||(c.days?c.days+' kunlik':'—')}</td>`}${S?`<td>${got(kg(l),l.got)}</td><td>${l.paid?fmt(l.paid):'—'}</td>`:`<td>${kl(c.id)?fmt(kl(c.id)):'—'}</td><td class="dsk">${l.paid?fmt(l.paid):'—'}</td>`}<td class="${l.debt>0?'neg':''}"><b>${fmt(l.debt)}</b></td></tr>`}).join('')
   :`<tr><td colspan="5" class="empty">Hali ${lb.one} qoʻshilmagan</td></tr>`;
  const s=f=>R.reduce((a,x)=>a+x.l[f],0);
