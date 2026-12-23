@@ -86,13 +86,16 @@ function render(){
  $('hOwe').textContent=money(owe);$('hDue').textContent=money(due);$('hPaid').textContent=money(paidM);
  const S=kind==='supplier',lb=LBL[kind],R=all.filter(x=>x.c.kind===kind).sort((a,b)=>b.l.debt-a.l.debt||a.c.name.localeCompare(b.c.name));
  $('lTitle').textContent=S?'Yem yetkazuvchilar':'Tuxum xaridorlari';
- $('lHead').innerHTML=S?`<tr><th class="l">Ismi</th><th class="l dsk">Nima yetkazadi</th><th>Keltirgan</th><th>Toʻlangan</th><th>Bizning qarzimiz</th></tr>`
+ $('lHead').innerHTML=S?`<tr><th class="l">Ismi</th><th>Keltirgan</th><th>Toʻlangan</th><th>Bizning qarzimiz</th></tr>`
   :`<tr><th class="l">Ismi</th><th class="l dsk">Kunlari</th><th>Shu oy<span class="dsk">, klitka</span></th><th class="dsk">Toʻlagan</th><th>Qarzi</th></tr>`;
  const kl=id=>buys(id).filter(e=>e.date.slice(0,7)===mk).reduce((a,e)=>a+(e.qty||0),0);
- $('lRows').innerHTML=R.length?R.map(({c,l})=>`<tr class="pick" data-id="${c.id}"><td class="l"><b>${esc(c.name)}</b>${c.note?`<span style="display:block;font-size:12px;color:var(--mut)">${esc(c.note)}</span>`:''}</td><td class="items dsk">${S?esc((c.items||[]).map(itemName).join(', ')||'—'):(wdStr(c)||(c.days?c.days+' kunlik':'—'))}</td>${S?`<td>${l.got?fmt(l.got):'—'}</td><td>${l.paid?fmt(l.paid):'—'}</td>`:`<td>${kl(c.id)?fmt(kl(c.id)):'—'}</td><td class="dsk">${l.paid?fmt(l.paid):'—'}</td>`}<td class="${l.debt>0?'neg':''}"><b>${fmt(l.debt)}</b></td></tr>`).join('')
+ // Yetkazuvchi: ismi ostida nima yetkazadi; keltirgani — tonna, ostida summasi
+ const kg=l=>l.rows.reduce((a,r)=>a+(r.t==='in'&&r.qty?r.qty:0),0),sm=t=>`<span style="display:block;font-size:12px;color:var(--mut);font-weight:400">${t}</span>`;
+ const got=(k,v)=>k||v?fq(k/1000)+' t'+sm(fmt(v)):'—';
+ $('lRows').innerHTML=R.length?R.map(({c,l})=>{const u=S?(c.items||[]).map(itemName).join(', '):c.note;return `<tr class="pick" data-id="${c.id}"><td class="l"><b>${esc(c.name)}</b>${u?sm(esc(u)):''}</td>${S?'':`<td class="items dsk">${wdStr(c)||(c.days?c.days+' kunlik':'—')}</td>`}${S?`<td>${got(kg(l),l.got)}</td><td>${l.paid?fmt(l.paid):'—'}</td>`:`<td>${kl(c.id)?fmt(kl(c.id)):'—'}</td><td class="dsk">${l.paid?fmt(l.paid):'—'}</td>`}<td class="${l.debt>0?'neg':''}"><b>${fmt(l.debt)}</b></td></tr>`}).join('')
   :`<tr><td colspan="5" class="empty">Hali ${lb.one} qoʻshilmagan</td></tr>`;
  const s=f=>R.reduce((a,x)=>a+x.l[f],0);
- $('lFoot').innerHTML=R.length?`<tr><td class="l">Jami</td><td class="dsk"></td><td>${S?fmt(s('got')):fmt(R.reduce((a,x)=>a+kl(x.c.id),0))}</td><td${S?'':' class="dsk"'}>${fmt(s('paid'))}</td><td>${fmt(s('debt'))}</td></tr>`:'';
+ $('lFoot').innerHTML=R.length?`<tr><td class="l">Jami</td>${S?'':'<td class="dsk"></td>'}<td>${S?got(R.reduce((a,x)=>a+kg(x.l),0),s('got')):fmt(R.reduce((a,x)=>a+kl(x.c.id),0))}</td><td${S?'':' class="dsk"'}>${fmt(s('paid'))}</td><td>${fmt(s('debt'))}</td></tr>`:'';
  const od=[...new Set(R.map(x=>x.c.openDate))];
  $('lNote').innerHTML=S&&R.some(x=>x.l.est)?'<b>~</b> — taxminiy (partiya narxi yozilmagan)':'';$('lNote').hidden=!$('lNote').innerHTML;
  

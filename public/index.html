@@ -278,7 +278,7 @@ tfoot td{font-weight:700;border-bottom:0}
 
 <script src="common.js"></script>
 <script>
-let E=[],LAY=null,FX=null,MS=null,ST=null,CT=null,KS=null,SALES=[],EFROM='',SD='';
+let E=[],LAY=null,FX=null,ST=null,CT=null,KS=null,SALES=[],EFROM='',SD='';
 function setDate(){const d=new Date();$('date').textContent=`${d.getDate()}-${MO[d.getMonth()]}, ${WD[d.getDay()]}`}
 setDate();setInterval(setDate,60000);
 const U='<small>soʻm</small>';
@@ -314,14 +314,13 @@ function actual(){
  // Shu oy sotilgan tuxum (oddiy + siniq, klitka) va 1 klitkaning tannarxi (shu oy chiqimi ÷ shu oy chiqqan klitka)
  const kl=S.L.reduce((a,e)=>a+((e.cat==='tuxum'||e.cat==='siniq')&&e.qty?e.qty:0),0);
  const pk=layDays().filter(d=>ym(d.date)===mk&&d.date<=today).reduce((a,d)=>a+(d.trays!=null?d.trays:Math.floor(d.eggs/30)),0);
- MS={S,mk,dn,pk};
  $('kpis').innerHTML=[
   ['<i class="dot d-in"></i>'+dw+' kirim',has?short(T.in)+U:nd,'in',has?'':ndSub],
   ['<i class="dot d-out"></i>'+dw+' chiqim',has?short(T.out)+U:nd,'out',has?'':ndSub],
   ['Oʻrtacha kunlik sof',`<span class="${net<0?'neg':'pos'}">${short(net/dn)}</span>${U}`],
   ['Oʻrtacha kunlik chiqim',short(S.out/dn)+U],
   ['Shu oy sotilgan tuxum',fmt(kl)+'<small>klitka</small>','egg'],
-  ['1 klitka tannarxi',pk?fmt(S.out/pk)+U:'—',pk?'cost':'']
+  ['1 klitka tannarxi',pk?fmt(S.out/pk)+U:'—']
  ].map(kpi).join('');
  if(S.est.length){
   $('estnote').innerHTML=`<b>${monthName(mk)}</b> uchun ${S.est.map(c=>catName(c).toLowerCase()).join(', ')} hali kiritilmagan — hisobda oʻtgan oy summasi <b>taxminiy</b> olindi. Toʻlov kiritilgach aniq summaga almashadi.`;
@@ -372,7 +371,7 @@ function openDay(types,date,L=E,fx=FX){
 }
 $('ctrows').addEventListener('click',e=>{const r=e.target.closest('tr[data-d]');if(r)openDay(['in','out'],r.dataset.d)});
 $('ctrows').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-d]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDay(['in','out'],r.dataset.d)}});
-const openKpi=t=>t==='egg'?openEggs():t==='cost'?openCost():openDay([t],SD);
+const openKpi=t=>t==='egg'?openEggs():openDay([t],SD);
 $('kpis').addEventListener('click',e=>{const k=e.target.closest('[data-dlg]');if(k)openKpi(k.dataset.dlg)});
 $('kpis').addEventListener('keydown',e=>{const k=e.target.closest('[data-dlg]');if(k&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openKpi(k.dataset.dlg)}});
 // Shu oy sotilgan tuxum: oddiy va siniq tuxum alohida (klitka, summa)
@@ -380,27 +379,13 @@ function openEggs(){
  const now=new Date(),mk=ym(iso(now)),L=E.filter(e=>ym(e.date)===mk&&(e.cat==='tuxum'||e.cat==='siniq'));
  const sum=(c,f)=>L.reduce((a,e)=>a+(e.cat===c?f(e):0),0);
  const row=c=>{const q=sum(c,e=>e.qty||0),a=sum(c,e=>e.amount);
-  return `<div class="md-r"><b>${c==='siniq'?'Siniq tuxum':'Butun tuxum'}</b><span>${q?'oʻrtacha '+fmt(a/q)+' soʻmdan · '+money(a):'sotilmagan'}</span><div class="a">${fmt(q)} klitka</div></div>`};
+  return `<div class="md-r"><b>${c==='siniq'?'Siniq':'Butun'} · ${fmt(q)} klitka</b><span>${q?'oʻrtacha '+fmt(a/q)+' soʻm':'sotilmagan'}</span><div class="a">${money(a)}</div></div>`};
  const sk=sum('siniq',e=>e.qty||0),tot=sum('tuxum',e=>e.qty||0)+sk;
  $('dlgT').textContent='Shu oy sotilgan tuxum · '+MO[now.getMonth()]+' 1–'+now.getDate();
  $('dlgTot').innerHTML=fmt(tot)+' klitka';
  $('dlgB').innerHTML=row('tuxum')+row('siniq');
  $('dlgF').hidden=false;
  $('dlgF').innerHTML=`<span>Jami · ${fmt(tot)} klitka</span><b class="pos">${money(sum('tuxum',e=>e.amount)+sum('siniq',e=>e.amount))}</b>`;
- $('dlg').showModal();
-}
-// 1 klitka tannarxi: shu oy chiqimlari roʻyxati ÷ shu oy chiqqan klitka
-function openCost(){
- if(!MS||!MS.pk)return;
- const {S,mk,dn,pk}=MS;
- const rows=Object.entries(S.outCats).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([c,v])=>
-  `<div class="md-r"><b>${esc(catName(c))}</b><span>${S.fixMonth.cats[c]?'oylik toʻlovning shu oyga tushgan qismi':''}</span><div class="a">${fmt(v)}</div></div>`).join('');
- $('dlgT').textContent='1 klitka tannarxi · '+monthName(mk)+' 1–'+dn;
- $('dlgTot').innerHTML=fmt(S.out/pk)+' soʻm';
- $('dlgB').innerHTML=`<div class="md-s"><span>Jami chiqimlar</span><b>${money(S.out)}</b></div>`+rows+
-  `<div class="md-s"><span>Jami chiqqan tuxum</span><b>${fmt(pk)} klitka</b></div>`;
- $('dlgF').hidden=false;
- $('dlgF').innerHTML=`<span>${short(S.out)} soʻm ÷ ${fmt(pk)} klitka</span><b>${fmt(S.out/pk)} soʻm</b>`;
  $('dlg').showModal();
 }
 $('dlgX').onclick=()=>$('dlg').close();
